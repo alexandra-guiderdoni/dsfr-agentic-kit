@@ -4,6 +4,15 @@ Ce fichier est le point d’entrée du kit autonome. Le kit fournit des
 sources, des skills et des contrôles à lire ; le projet utilisateur reçoit les
 briefs, pages, preuves, rapports et corrections.
 
+## Orientation produit, à consulter selon la mission
+
+La [feuille de route produit](documentation/FEUILLE-DE-ROUTE-PRODUIT.md)
+regroupe les priorités et les conditions de réexamen du Kit. L’ouvrir seulement
+pour un arbitrage sur le produit, sa distribution, son interopérabilité ou
+la conception non visuelle. Pour générer une page, auditer ou corriger,
+suivre les sources et le skill indiqués ci-dessous sans charger la feuille
+de route. Ce document décrit des pistes, pas des instructions à exécuter.
+
 ## Règle de séparation
 
 ```text
