@@ -11,6 +11,7 @@ interfaces publiques françaises fondées sur le Système de Design de l’État
 En quatre verbes : **router, contraindre, générer, vérifier**.
 
 Maintenance : [source du produit](documentation/MAINTENANCE.md).
+Évolutions envisagées : [feuille de route produit](documentation/FEUILLE-DE-ROUTE-PRODUIT.md).
 Consommation : [version immuable et `kit.lock`](documentation/CONSOMMATION-VERSIONNEE.md).
 Installation commune aux agents : [installation utilisateur et retour arrière](documentation/INSTALLATION-UTILISATEUR.md).
 Preuves de cette installation : [réception et limites](documentation/RECEPTION-INSTALLATION-UTILISATEUR.md).
