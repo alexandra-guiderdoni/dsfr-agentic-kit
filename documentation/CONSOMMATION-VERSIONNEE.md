@@ -41,7 +41,7 @@ constitue pas une garantie sur l’environnement local du développeur.
 
 `SOURCE_GIT` désigne un checkout de confiance utilisé pour établir le verrou.
 `KIT_ROOT` désigne l’installation réellement exécutée ; `PROJECT_ROOT` le
-projet existant, disjoint du cache. Python 3.10+ et Git sont nécessaires pour
+projet existant, disjoint du cache. Python 3.12+ et Git sont nécessaires pour
 créer le verrou ; Python suffit pour vérifier un cache dépourvu de `.git`.
 
 ```bash

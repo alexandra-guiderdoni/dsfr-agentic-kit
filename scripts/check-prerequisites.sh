@@ -22,7 +22,7 @@ manquant() { printf '[MANQUANT] %s\n' "$*" >&2; manquants=$((manquants + 1)); }
 optionnel_ok() { [[ "$QUIET" -eq 1 ]] || printf '[OPTIONNEL] %s\n' "$*"; }
 optionnel_absent() { printf '[OPTIONNEL] %s\n' "$*"; avertissements=$((avertissements + 1)); }
 
-# version_ge "3.12.1" "3.10" : vrai si major.minor >= minimum.
+# version_ge "3.12.1" "3.12" : vrai si major.minor >= minimum.
 version_ge() {
   awk -v v="$1" -v m="$2" 'BEGIN {
     split(v, a, "."); split(m, b, ".");
@@ -30,17 +30,19 @@ version_ge() {
   }'
 }
 
-# Python 3.10 minimum (syntaxe des scripts), 3.12 en CI.
+# Minimum Python : source unique `runtime.python_minimum` du manifeste, lue
+# comme le fait scripts/amorcage-session-cloud.sh. 3.12 est aussi la version
+# de la CI ; 3.10 n'est plus supporté (datetime.UTC, fin de support amont).
+python_minimum="$(sed -n 's/^  python_minimum: *"\{0,1\}\([^"[:space:]]*\).*/\1/p' "$WORKSPACE/config/agentic-design-packages.yaml" 2>/dev/null | head -1)"
+python_minimum="${python_minimum:-3.12}"
 python_version=""
 if command -v python3 >/dev/null 2>&1; then
   python_version="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || true)"
 fi
 if [[ -z "$python_version" ]]; then
-  manquant "python3 absent ou inutilisable : installer Python 3.12 (par exemple brew install python@3.12)"
-elif ! version_ge "$python_version" "3.10"; then
-  manquant "python3 $python_version trop ancien : Python 3.10 minimum, 3.12 en CI (brew install python@3.12)"
-elif ! version_ge "$python_version" "3.12"; then
-  requis_ok "python3 $python_version (3.12 en CI ; 3.10 minimum accepté)"
+  manquant "python3 absent ou inutilisable : installer Python $python_minimum ou plus (par exemple brew install python@3.12 ou uv python install 3.12)"
+elif ! version_ge "$python_version" "$python_minimum"; then
+  manquant "python3 $python_version trop ancien : Python $python_minimum minimum (brew install python@3.12 ou uv python install 3.12)"
 else
   requis_ok "python3 $python_version"
 fi

@@ -1,5 +1,15 @@
 # Journal des versions
 
+## Python 3.12 minimum — 25 décembre 2026
+
+- minimum relevé de 3.10 à 3.12 dans `runtime.python_minimum`, désormais lu
+  par le prévol comme par l'amorçage cloud ; une version inférieure est
+  refusée en `MANQUANT`, code 1 ;
+- qualification : 3.11 et 3.12 passent la vérification complète du kit ;
+  3.10 échoue (`datetime.UTC` dans `capture_audit_reports.py`) et n'est plus
+  supporté en amont ; aucun consommateur identifié ne dépend de 3.10 ou 3.11 ;
+- contrôle de syntaxe Python du kit exercé avec `python3.12` et `python3`.
+
 ## NC RGAA confirmées dans le rapport consolidé — 25 décembre 2026
 
 - une qualification `NC_CONFIRMEE` de `rgaa-findings.json` rattachée à une

@@ -8,7 +8,7 @@ purpose: >-
 
 runtime:
   language: fr-FR
-  python_minimum: "3.10"
+  python_minimum: "3.12"
   node_minimum: "20"
   dsfr_version: "1.15.4"
   canonical_skill_root: ".claude/skills"

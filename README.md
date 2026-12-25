@@ -166,7 +166,7 @@ Les `[WARN]` et `[SKIP]` explicitent une preuve non exercée. Ils ne doivent pas
 
 ## Prérequis
 
-- Python 3.10 minimum, 3.12 recommandé ;
+- Python 3.12 minimum (version de la CI) ; 3.10 et 3.11 ne sont pas supportés ;
 - PyYAML et `jsonschema`, ou `uv` capable de les fournir ;
 - Node 20 minimum, Node 22 recommandé, avec `npm` et `npx` ;
 - Playwright Python facultatif pour le kit seul, mais requis dans

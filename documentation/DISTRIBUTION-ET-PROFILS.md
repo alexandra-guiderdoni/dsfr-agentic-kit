@@ -83,7 +83,7 @@ du kit. Les scénarios de test synthétiques ne remplacent pas ces sessions.
 
 ## Préparer le verrou puis initialiser
 
-Git, Python 3.10+ et l’accès au dépôt de confiance sont nécessaires à la
+Git, Python 3.12+ et l’accès au dépôt de confiance sont nécessaires à la
 préparation. Le nouvel outil récupère les objets du commit dans un dossier
 temporaire, vérifie le cache natif et écrit le verrou dans le projet.
 Les dépendances restent extérieures ; le remplacement d’un verrou différent

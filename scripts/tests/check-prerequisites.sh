@@ -108,6 +108,40 @@ else
   ko "interpréteur Python sélectionné ignoré (exit $rc)"
 fi
 
+# 5. Seuil Python lu dans le manifeste (issue #23) : une version sous le
+#    minimum est refusée en MANQUANT, exit 1 ; le minimum exact est accepté.
+#    Le faux python3 ne simule que la sonde de version et délègue le reste.
+manifest_minimum="$(sed -n 's/^  python_minimum: *"\{0,1\}\([^"[:space:]]*\).*/\1/p' "$WORKSPACE/config/agentic-design-packages.yaml" | head -1)"
+python_vrai="$(command -v python3)"
+fake_python() {
+  mkdir -p "$tmp/fake-$1"
+  printf '%s\n' '#!/bin/sh' \
+    "case \"\$*\" in *sys.version_info*) echo \"$1\"; exit 0 ;; esac" \
+    "exec \"$python_vrai\" \"\$@\"" > "$tmp/fake-$1/python3"
+  chmod +x "$tmp/fake-$1/python3"
+}
+fake_python 3.11.9
+set +e
+sortie="$(PATH="$tmp/fake-3.11.9:$PATH" bash "$DIAG" 2>&1)"; rc=$?
+set -e
+if [[ "$manifest_minimum" == "3.12" && "$rc" -eq 1 ]] \
+  && grep -q '^\[MANQUANT\] python3 3.11.9 trop ancien : Python 3.12 minimum' <<<"$sortie"; then
+  ok "Python 3.11 refusé sous le minimum 3.12 du manifeste, exit 1"
+else
+  printf '%s\n' "$sortie" | grep -E 'python3|prérequis' >&2
+  ko "Python 3.11 sous le minimum (manifeste : ${manifest_minimum:-absent}, exit $rc)"
+fi
+fake_python 3.12.0
+set +e
+sortie="$(PATH="$tmp/fake-3.12.0:$PATH" bash "$DIAG" 2>&1)"; rc=$?
+set -e
+if [[ "$rc" -eq 0 ]] && grep -q '^\[REQUIS\] python3 3.12.0' <<<"$sortie"; then
+  ok "Python 3.12.0 accepté au minimum exact, exit 0"
+else
+  printf '%s\n' "$sortie" | grep -E 'python3|prérequis' >&2
+  ko "Python 3.12.0 au minimum (exit $rc)"
+fi
+
 if (( echecs > 0 )); then
   printf '[FAIL] diagnostic des prérequis : %d échec(s)\n' "$echecs" >&2
   exit 1
