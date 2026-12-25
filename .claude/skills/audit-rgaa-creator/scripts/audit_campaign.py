@@ -2245,9 +2245,13 @@ def manual_rgaa_finding_errors(qualification: dict[str, Any]) -> list[str]:
     return errors
 
 
-def manual_rgaa_nonconformities(root: Path) -> list[dict[str, Any]]:
-    """Traduit les constats manuels confirmés en NC-A consolidées : la
-    qualification humaine fait foi, sans instance détectée."""
+def confirmed_rgaa_nonconformities(
+    root: Path, known_ids: set[str]
+) -> list[dict[str, Any]]:
+    """Traduit les qualifications v2 confirmées en NC-A consolidées, qu'elles
+    portent sur une instance détectée ou sur un constat manuel : la
+    qualification humaine fait foi. Un identifiant déjà présent dans
+    `findings.json` (format v1) n'est pas compté une seconde fois."""
     doc = read_json(root / "rgaa-findings.json", {"findings": []}) or {}
     qualifications = doc.get("findings", []) or []
     errors = [
@@ -2259,12 +2263,21 @@ def manual_rgaa_nonconformities(root: Path) -> list[dict[str, Any]]:
         raise ValueError("; ".join(errors))
     derived = []
     for qualification in qualifications:
-        if (
-            not is_manual_rgaa_finding(qualification)
-            or qualification.get("qualification_status") != "NC_CONFIRMEE"
-        ):
+        if qualification.get("qualification_status") != "NC_CONFIRMEE":
             continue
-        label = manual_rgaa_label(qualification)
+        if str(qualification.get("id", "")) in known_ids:
+            continue
+        manual = is_manual_rgaa_finding(qualification)
+        label = (
+            manual_rgaa_label(qualification)
+            if manual
+            else f"Constat confirmé ({qualification.get('rule_id', '')})"
+        )
+        extra = (
+            {"origin": "manual", "provenance": qualification.get("provenance")}
+            if manual
+            else {"rule_id": qualification.get("rule_id")}
+        )
         derived.append(
             {
                 "id": str(qualification.get("id", "")),
@@ -2282,8 +2295,7 @@ def manual_rgaa_nonconformities(root: Path) -> list[dict[str, Any]]:
                 "recommendation": qualification.get(
                     "recommendation", "À définir avec l’équipe produit."
                 ),
-                "origin": "manual",
-                "provenance": qualification.get("provenance"),
+                **extra,
             }
         )
     return derived
@@ -3544,7 +3556,9 @@ def generate_reports(config_path: Path) -> None:
                 f"Statut invalide dans findings.json : {finding.get('status')}"
             )
     if config.get("phases", {}).get("rgaa_checks", False):
-        findings = findings + manual_rgaa_nonconformities(root)
+        findings = findings + confirmed_rgaa_nonconformities(
+            root, {str(finding.get("id", "")) for finding in findings}
+        )
     by_page = {p["id"]: [] for p in config["sample"]}
     for finding in findings:
         for pid in finding.get("pages", []):

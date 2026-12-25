@@ -1673,6 +1673,69 @@ class CreatorTests(unittest.TestCase):
             ),
         )
 
+    def detected_finding(self, **overrides):
+        finding = {
+            "id": "RGAA-P01-H-001",
+            "pages": ["P01"],
+            "rule_id": "RGAA-1-8-IMAGE-TEXT-HUMAN-001",
+            "criterion": "1.8",
+            "test": "1.8.1",
+            "qualification_status": "NC_CONFIRMEE",
+            "severity": "Majeur",
+            "comment": "Une image informative contient du texte sans alternative complète.",
+            "evidence": ["campaign.yaml"],
+        }
+        finding.update(overrides)
+        return finding
+
+    def test_confirmed_detected_rgaa_finding_counts_in_consolidated_report(self):
+        campaign = self.init()
+        self.write_rgaa_findings(self.detected_finding())
+        self.run_cli("report", campaign)
+        consolidated = (self.project / "RAPPORT-CONSOLIDE.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("- **NC-A consolidés :** 1", consolidated)
+        self.assertRegex(consolidated, r"\| P01 - [^|]* \| 1 \| 1 \|")
+        matrix = (self.project / "MATRICE-RGAA-106.md").read_text(encoding="utf-8")
+        self.assertRegex(matrix, r"\| 1\.8 \| [^|]* \| \*\*NC-A\*\* \|")
+        page_md = (self.project / "pages/P01.md").read_text(encoding="utf-8")
+        self.assertIn("RGAA-1-8-IMAGE-TEXT-HUMAN-001", page_md)
+        self.assertNotIn("Constat manuel", page_md)
+
+    def test_detected_and_manual_rgaa_findings_both_count(self):
+        campaign = self.init()
+        self.write_rgaa_findings(self.detected_finding(), self.manual_finding())
+        self.run_cli("report", campaign)
+        consolidated = (self.project / "RAPPORT-CONSOLIDE.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("- **NC-A consolidés :** 2", consolidated)
+        self.assertRegex(consolidated, r"\| P01 - [^|]* \| 2 \| 2 \|")
+
+    def test_rgaa_finding_already_in_legacy_findings_is_counted_once(self):
+        campaign = self.init()
+        legacy = {
+            "id": "RGAA-P01-H-001",
+            "pages": ["P01"],
+            "criterion": "1.8",
+            "test": "1.8.1",
+            "status": "NC-A",
+            "title": "Image texte",
+            "description": "Constat historique au format v1.",
+            "evidence": ["campaign.yaml"],
+        }
+        (self.project / "findings.json").write_text(
+            json.dumps({"schema_version": 1, "findings": [legacy]}), encoding="utf-8"
+        )
+        self.write_rgaa_findings(self.detected_finding())
+        self.run_cli("report", campaign)
+        consolidated = (self.project / "RAPPORT-CONSOLIDE.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("- **NC-A consolidés :** 1", consolidated)
+        self.assertRegex(consolidated, r"\| P01 - [^|]* \| 1 \| 1 \|")
+
     def write_rgaa_findings(self, *findings):
         (self.project / "rgaa-findings.json").write_text(
             json.dumps({"schema_version": 1, "findings": list(findings)}),
@@ -1710,7 +1773,9 @@ class CreatorTests(unittest.TestCase):
         )
         self.assertIn("- **NC-A consolidés :** 1", consolidated)
         matrix = (self.project / "MATRICE-RGAA-106.md").read_text(encoding="utf-8")
-        self.assertRegex(matrix, r"\| 10\.11 \| [^|]* \| \*\*NC-A\*\* \| Constat manuel")
+        self.assertRegex(
+            matrix, r"\| 10\.11 \| [^|]* \| \*\*NC-A\*\* \| Constat manuel"
+        )
         page_md = (self.project / "pages/P01.md").read_text(encoding="utf-8")
         self.assertIn("Constat manuel (capture)", page_md)
         canonical = json.loads(
@@ -1762,7 +1827,7 @@ class CreatorTests(unittest.TestCase):
             result.stderr,
         )
 
-    def test_campaign_without_manual_finding_keeps_previous_counts(self):
+    def test_confirmed_non_manual_finding_counts_but_is_not_marked_manual(self):
         campaign = self.init()
         finding = self.manual_finding(selector="")
         del finding["origin"]
@@ -1772,7 +1837,8 @@ class CreatorTests(unittest.TestCase):
         consolidated = (self.project / "RAPPORT-CONSOLIDE.md").read_text(
             encoding="utf-8"
         )
-        self.assertIn("- **NC-A consolidés :** 0", consolidated)
+        # Depuis #32, une NC confirmée détectée compte comme une NC-A consolidée.
+        self.assertIn("- **NC-A consolidés :** 1", consolidated)
         self.assertNotIn("Constat manuel", consolidated)
         self.assertNotIn(
             "Constat manuel",
