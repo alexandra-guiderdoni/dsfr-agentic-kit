@@ -1,5 +1,13 @@
 # Journal des versions
 
+## Schéma des pages assemblées sans jsonschema — 25 décembre 2026
+
+- la relance de `check_assembled_page_schema.py` via `uv` reçoit les chemins
+  déjà résolus : un `--examples-dir` relatif reste valide sans `jsonschema`
+  installé ;
+- régression `scripts/tests/check-assembled-schema-uv-relative-paths.sh`,
+  hors ligne grâce à un faux `uv`.
+
 ## Python 3.12 minimum — 25 décembre 2026
 
 - minimum relevé de 3.10 à 3.12 dans `runtime.python_minimum`, désormais lu
