@@ -1,5 +1,16 @@
 # Journal des versions
 
+## Périmètre des retouches de page.json — 26 décembre 2026
+
+- nouveau `dsfr-components/scripts/check_edit_scope.py` : compare un
+  `page.json` avant et après une retouche et échoue en nommant chaque
+  changement hors des chemins `--allow` (pointeurs JSON), ancienne et
+  nouvelle valeur comprises ; lecture seule, sans changement du schéma, du
+  générateur ni de `--check` ;
+- régressions `scripts/tests/check-page-edit-scope.sh` sur la fixture
+  « Demande de rendez-vous » : retouche du seul bouton acceptée, dérive de
+  la légende « Identité du demandeur » refusée (#39).
+
 ## Préparations concurrentes du cache — 25 décembre 2026
 
 - `scripts/use-dsfr-kit.py` : une préparation perdante dont le renommage

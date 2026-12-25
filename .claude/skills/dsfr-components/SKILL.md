@@ -258,6 +258,9 @@ Avant livraison :
 - vérifier contraste, focus et navigation clavier avec un outil ou une passe
   manuelle nommée ; sinon déclarer explicitement la limite ;
 - vérifier l'absence de `href="#"` et de cibles ARIA absentes ;
+- pour la retouche d'un `page.json` existant, conserver la version d'origine et
+  rejouer `scripts/check_edit_scope.py --before … --after … --allow <pointeur>` :
+  `--check` valide la page, pas le périmètre de la demande ;
 - rejouer `scripts/check_generated_outputs.py`, qui couvre les contrats
   structurels des pages, des racines de composants et des composants critiques ;
 - rejouer `scripts/check_golden_outputs.py` pour les 21 sorties natives (header,
