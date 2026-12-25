@@ -1673,6 +1673,119 @@ class CreatorTests(unittest.TestCase):
             ),
         )
 
+    def write_rgaa_findings(self, *findings):
+        (self.project / "rgaa-findings.json").write_text(
+            json.dumps({"schema_version": 1, "findings": list(findings)}),
+            encoding="utf-8",
+        )
+
+    def manual_finding(self, **overrides):
+        evidence = self.project / "preuves/P01-capture-320.png"
+        evidence.parent.mkdir(parents=True, exist_ok=True)
+        evidence.write_bytes(b"png")
+        finding = {
+            "id": "RGAA-P01-M-001",
+            "origin": "manual",
+            "provenance": "capture",
+            "pages": ["P01"],
+            "rule_id": "RGAA-HUMAN-REVIEW-001",
+            "criterion": "10.11",
+            "test": "10.11.1",
+            "selector": "#menu-principal",
+            "qualification_status": "NC_CONFIRMEE",
+            "severity": "Majeur",
+            "comment": "Défilement horizontal du menu à 320 px de large.",
+            "evidence": ["preuves/P01-capture-320.png"],
+            "reviewed_by": "auditrice",
+        }
+        finding.update(overrides)
+        return finding
+
+    def test_manual_rgaa_finding_is_accepted_counted_and_marked(self):
+        campaign = self.init()
+        self.write_rgaa_findings(self.manual_finding())
+        self.run_cli("report", campaign)
+        consolidated = (self.project / "RAPPORT-CONSOLIDE.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("- **NC-A consolidés :** 1", consolidated)
+        matrix = (self.project / "MATRICE-RGAA-106.md").read_text(encoding="utf-8")
+        self.assertRegex(matrix, r"\| 10\.11 \| [^|]* \| \*\*NC-A\*\* \| Constat manuel")
+        page_md = (self.project / "pages/P01.md").read_text(encoding="utf-8")
+        self.assertIn("Constat manuel (capture)", page_md)
+        canonical = json.loads(
+            (self.project / "rgaa/CONSTATS-INSTANCES.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(1, canonical["confirmed_nonconformities"])
+        [item] = canonical["findings"]
+        self.assertEqual("manual", item["origin"])
+        self.assertEqual("capture", item["provenance"])
+        self.assertIn("Constat manuel", item["title"])
+        result = self.run_cli("validate", campaign)
+        self.assertIn("[OK] Validation", result.stdout)
+        validation = json.loads(
+            (self.project / "VALIDATION.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(1, validation["counts"]["findings"])
+
+    def test_manual_rgaa_finding_without_evidence_is_rejected(self):
+        campaign = self.init()
+        self.write_rgaa_findings(self.manual_finding(evidence=[]))
+        result = self.run_cli("report", campaign, ok=False)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(
+            "Constat manuel RGAA RGAA-P01-M-001 : preuve obligatoire", result.stderr
+        )
+        self.assertNotIn("ne cible aucune instance", result.stderr)
+
+    def test_manual_rgaa_finding_without_provenance_is_rejected(self):
+        campaign = self.init()
+        finding = self.manual_finding()
+        del finding["provenance"]
+        self.write_rgaa_findings(finding)
+        result = self.run_cli("report", campaign, ok=False)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(
+            "Constat manuel RGAA RGAA-P01-M-001 : provenance obligatoire",
+            result.stderr,
+        )
+
+    def test_non_manual_qualification_with_unknown_instance_is_still_rejected(self):
+        campaign = self.init()
+        finding = self.manual_finding(signal_id="S404")
+        del finding["origin"]
+        del finding["provenance"]
+        self.write_rgaa_findings(finding)
+        result = self.run_cli("report", campaign, ok=False)
+        self.assertIn(
+            "Qualification RGAA RGAA-P01-M-001 ne cible aucune instance sur P01",
+            result.stderr,
+        )
+
+    def test_campaign_without_manual_finding_keeps_previous_counts(self):
+        campaign = self.init()
+        finding = self.manual_finding(selector="")
+        del finding["origin"]
+        del finding["provenance"]
+        self.write_rgaa_findings(finding)
+        self.run_cli("report", campaign)
+        consolidated = (self.project / "RAPPORT-CONSOLIDE.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("- **NC-A consolidés :** 0", consolidated)
+        self.assertNotIn("Constat manuel", consolidated)
+        self.assertNotIn(
+            "Constat manuel",
+            (self.project / "pages/P01.md").read_text(encoding="utf-8"),
+        )
+        canonical = json.loads(
+            (self.project / "rgaa/CONSTATS-INSTANCES.json").read_text(encoding="utf-8")
+        )
+        [item] = canonical["findings"]
+        self.assertNotIn("origin", item)
+        self.assertNotIn("provenance", item)
+        self.assertEqual("Constat issu de la revue humaine", item["title"])
+
     def test_generic_dsfr_dimensional_coverage_builder(self):
         page_dir = self.project / "dsfr/pages"
         page_dir.mkdir(parents=True)

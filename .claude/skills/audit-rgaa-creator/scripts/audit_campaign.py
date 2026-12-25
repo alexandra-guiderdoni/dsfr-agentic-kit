@@ -2089,6 +2089,84 @@ def load_findings(root: Path) -> list[dict[str, Any]]:
     return findings
 
 
+RGAA_MANUAL_PROVENANCES = ("relecture", "mesure", "capture")
+
+
+def is_manual_rgaa_finding(qualification: dict[str, Any]) -> bool:
+    return qualification.get("origin") == "manual"
+
+
+def manual_rgaa_label(qualification: dict[str, Any]) -> str:
+    return f"Constat manuel ({qualification.get('provenance')})"
+
+
+def manual_rgaa_finding_errors(qualification: dict[str, Any]) -> list[str]:
+    """Un constat manuel n'a pas d'instance détectée : sa provenance et sa
+    preuve en tiennent lieu, il est donc refusé sans elles."""
+    if not is_manual_rgaa_finding(qualification):
+        return []
+    prefix = f"Constat manuel RGAA {qualification.get('id', '')}"
+    errors = []
+    if not qualification.get("criterion") or not qualification.get("pages"):
+        errors.append(f"{prefix} : critère RGAA et page obligatoires")
+    if qualification.get("provenance") not in RGAA_MANUAL_PROVENANCES:
+        errors.append(
+            f"{prefix} : provenance obligatoire ({', '.join(RGAA_MANUAL_PROVENANCES)})"
+        )
+    evidence = qualification.get("evidence")
+    if (
+        not isinstance(evidence, list)
+        or not evidence
+        or any(not str(value).strip() for value in evidence)
+    ):
+        errors.append(f"{prefix} : preuve obligatoire (evidence non vide)")
+    return errors
+
+
+def manual_rgaa_nonconformities(root: Path) -> list[dict[str, Any]]:
+    """Traduit les constats manuels confirmés en NC-A consolidées : la
+    qualification humaine fait foi, sans instance détectée."""
+    doc = read_json(root / "rgaa-findings.json", {"findings": []}) or {}
+    qualifications = doc.get("findings", []) or []
+    errors = [
+        message
+        for qualification in qualifications
+        for message in manual_rgaa_finding_errors(qualification)
+    ]
+    if errors:
+        raise ValueError("; ".join(errors))
+    derived = []
+    for qualification in qualifications:
+        if (
+            not is_manual_rgaa_finding(qualification)
+            or qualification.get("qualification_status") != "NC_CONFIRMEE"
+        ):
+            continue
+        label = manual_rgaa_label(qualification)
+        derived.append(
+            {
+                "id": str(qualification.get("id", "")),
+                "pages": list(qualification.get("pages", [])),
+                "criterion": str(qualification.get("criterion", "")),
+                "test": str(qualification.get("test", "")),
+                "status": "NC-A",
+                "severity": qualification.get("severity", "À qualifier"),
+                "title": label,
+                "description": f"{label} : {qualification.get('comment', '')}",
+                "impact": qualification.get(
+                    "impact", "À documenter lors de la validation humaine."
+                ),
+                "evidence": list(qualification.get("evidence", [])),
+                "recommendation": qualification.get(
+                    "recommendation", "À définir avec l’équipe produit."
+                ),
+                "origin": "manual",
+                "provenance": qualification.get("provenance"),
+            }
+        )
+    return derived
+
+
 def finding_priority(status: str) -> int:
     return {"NC-A": 6, "RECO": 5, "NOTE": 4, "C-A": 3, "NA-A": 2, "NT": 1}.get(
         status, 0
@@ -2135,7 +2213,9 @@ def generate_rgaa_v2_reports(config: dict[str, Any], root: Path) -> None:
         ]
         for qualification in qualifications:
             qualification_id = str(qualification.get("id", ""))
-            if page["id"] not in qualification.get("pages", []):
+            if page["id"] not in qualification.get(
+                "pages", []
+            ) or is_manual_rgaa_finding(qualification):
                 continue
             candidates = [
                 item
@@ -2282,6 +2362,11 @@ def generate_rgaa_v2_reports(config: dict[str, Any], root: Path) -> None:
                     "evidence": evidence,
                 },
             }
+            if is_manual_rgaa_finding(qualification):
+                item["origin"] = "manual"
+                item["provenance"] = qualification.get("provenance")
+                item["title"] = f"{manual_rgaa_label(qualification)} — {item['title']}"
+                item["observed_origin"] = "CONSTAT_MANUEL"
             normalized.append(item)
             signals.append(
                 {
@@ -3336,6 +3421,8 @@ def generate_reports(config_path: Path) -> None:
             raise ValueError(
                 f"Statut invalide dans findings.json : {finding.get('status')}"
             )
+    if config.get("phases", {}).get("rgaa_checks", False):
+        findings = findings + manual_rgaa_nonconformities(root)
     by_page = {p["id"]: [] for p in config["sample"]}
     for finding in findings:
         for pid in finding.get("pages", []):
@@ -3784,6 +3871,7 @@ def validate_campaign(
             )
         )
         for index, qualification in enumerate(rgaa_findings_doc.get("findings", []), 1):
+            errors.extend(manual_rgaa_finding_errors(qualification))
             unknown_pages = set(qualification.get("pages", [])) - set(ids)
             if unknown_pages:
                 errors.append(

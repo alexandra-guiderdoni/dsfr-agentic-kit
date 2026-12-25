@@ -309,6 +309,29 @@ Pour la phase DSFR, `dsfr-findings.json` utilise les statuts définis par
 produites par `report`. Ils ne sont pas renseignés directement par l'agent.
 Une absence de violation axe ou AY11 ne prouve jamais une conformité.
 
+### Constat manuel
+
+Un constat sans instance détectée (relecture du relevé, mesure à une autre
+largeur, examen d'une capture) se déclare dans `rgaa-findings.json` avec
+`"origin": "manual"`, une `provenance` parmi `relecture`, `mesure` ou
+`capture`, et une `evidence` non vide. Les champs `pages`, `criterion`, `test`
+et `rule_id` restent requis ; hors catalogue, utiliser `RGAA-HUMAN-REVIEW-001`.
+Il n'est rapproché d'aucun signal : son `selector` sert seulement à localiser.
+En `NC_CONFIRMEE`, il compte comme NC-A dans `RAPPORT-CONSOLIDE.md`, la matrice
+106 et `counts.findings`, et reste marqué « Constat manuel (provenance) ».
+Sans provenance ou sans preuve, `report` et `validate` le refusent. Une
+qualification non manuelle qui cible une instance inexistante reste refusée.
+
+### Migration du format v1 vers v2
+
+Le format v1 (`findings.json` : `status: NC-A`, `title`, `ticket`) n'est pas
+lu par le schéma v2 et aucun convertisseur n'est fourni. Pour chaque constat
+v1, créer une entrée dans `rgaa-findings.json` : `status: NC-A` devient
+`qualification_status: NC_CONFIRMEE`, `title` et `description` deviennent
+`comment`, `ticket` est cité dans `evidence` s'il est un fichier de la
+campagne, et `criterion`, `test`, `pages`, `rule_id` sont renseignés. Un
+constat v1 sans instance détectée devient un constat manuel (voir ci-dessus).
+
 ## Vérification DSFR bornée
 
 La phase DSFR délègue son catalogue à `audit-dsfr-complet` et distingue les
