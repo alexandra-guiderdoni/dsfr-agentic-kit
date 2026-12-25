@@ -4,7 +4,10 @@
 Compare le document avant et après la retouche, liste chaque valeur modifiée,
 ajoutée ou supprimée sous forme de pointeur JSON (RFC 6901), et échoue si un
 changement sort des chemins autorisés par --allow. Un chemin autorisé couvre
-aussi tout ce qu'il contient.
+aussi tout ce qu'il contient ; le document entier ("") ne peut pas l'être.
+
+Les nombres sont comparés tels qu'ils sont écrits : 1, 1.0 et 1e0 sont trois
+valeurs différentes, comme 0.0 et -0.0.
 
 Ce contrôle est en lecture seule et complète generate_assembled_page.py
 --check sans le remplacer : il ne dit rien de la validité de la page, de sa
@@ -20,16 +23,22 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
 
 MISSING = object()
 PREVIEW_LIMIT = 120
+ARRAY_INDEX = re.compile(r"0|[1-9][0-9]*", re.ASCII)
 
 
 class UsageError(Exception):
     """Entrée inexploitable : le contrôle ne peut pas conclure."""
+
+
+class JsonNumber(str):
+    """Nombre JSON conservé sous sa forme écrite, sans conversion flottante."""
 
 
 def reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -56,8 +65,14 @@ def load(path: Path) -> Any:
         raise UsageError(f"{path} n'est pas en UTF-8 : {exc}") from exc
     try:
         return json.loads(
-            text, object_pairs_hook=reject_duplicates, parse_constant=reject_constant
+            text,
+            object_pairs_hook=reject_duplicates,
+            parse_constant=reject_constant,
+            parse_int=JsonNumber,
+            parse_float=JsonNumber,
         )
+    except RecursionError as exc:
+        raise UsageError(f"JSON trop profondément imbriqué dans {path}") from exc
     except ValueError as exc:
         raise UsageError(f"JSON invalide dans {path} : {exc}") from exc
 
@@ -68,7 +83,9 @@ def escape(token: str) -> str:
 
 def parse_pointer(pointer: str) -> tuple[str, ...]:
     if pointer == "":
-        return ()
+        raise UsageError(
+            'autoriser le document entier (--allow "") désactiverait le contrôle'
+        )
     if not pointer.startswith("/"):
         raise UsageError(
             f"pointeur JSON invalide (doit commencer par « / ») : {pointer!r}"
@@ -88,6 +105,15 @@ def format_pointer(tokens: tuple[str, ...]) -> str:
     return "".join("/" + escape(token) for token in tokens)
 
 
+def list_index(token: str, size: int) -> int | None:
+    # Indice RFC 6901 : chiffres ASCII sans zéro de tête, comparé sans int()
+    # géant ; « - » désigne une position qui n'existe pas encore.
+    if not ARRAY_INDEX.fullmatch(token) or len(token) > len(str(size)):
+        return None
+    index = int(token)
+    return index if index < size else None
+
+
 def resolve(document: Any, tokens: tuple[str, ...]) -> bool:
     node = document
     for token in tokens:
@@ -95,18 +121,16 @@ def resolve(document: Any, tokens: tuple[str, ...]) -> bool:
             node = node[token]
         elif (
             isinstance(node, list)
-            and token.isdigit()
-            and (token == "0" or not token.startswith("0"))
-            and int(token) < len(node)
+            and (index := list_index(token, len(node))) is not None
         ):
-            node = node[int(token)]
+            node = node[index]
         else:
             return False
     return True
 
 
 def same_scalar(left: Any, right: Any) -> bool:
-    # True == 1 et 1 == 1.0 en Python : un changement de type JSON compte.
+    # Un changement de type JSON compte : "1" (chaîne) n'est pas 1 (nombre).
     return type(left) is type(right) and left == right
 
 
@@ -144,10 +168,27 @@ def is_within(path: tuple[str, ...], allowed: list[tuple[str, ...]]) -> bool:
     return any(path[: len(prefix)] == prefix for prefix in allowed)
 
 
+def render(value: Any) -> str:
+    if isinstance(value, JsonNumber):
+        return str(value)
+    if isinstance(value, dict):
+        return (
+            "{"
+            + ", ".join(
+                f"{json.dumps(key, ensure_ascii=False)}: {render(item)}"
+                for key, item in value.items()
+            )
+            + "}"
+        )
+    if isinstance(value, list):
+        return "[" + ", ".join(render(item) for item in value) + "]"
+    return json.dumps(value, ensure_ascii=False)
+
+
 def preview(value: Any) -> str:
     if value is MISSING:
         return "(absent)"
-    text = json.dumps(value, ensure_ascii=False)
+    text = render(value)
     return text if len(text) <= PREVIEW_LIMIT else text[: PREVIEW_LIMIT - 1] + "…"
 
 
@@ -176,7 +217,10 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         default=[],
         metavar="POINTEUR",
-        help="chemin autorisé à changer, avec son contenu (répétable), par exemple /sections/5/submit_label",
+        help=(
+            "chemin autorisé à changer, avec son contenu (répétable), par exemple "
+            "/sections/5/submit_label ; le document entier est refusé"
+        ),
     )
     args = parser.parse_args(argv)
 
@@ -191,21 +235,25 @@ def main(argv: list[str] | None = None) -> int:
                     f"chemin autorisé introuvable avant comme après la retouche : {pointer}"
                 )
             allowed.append(tokens)
+        changes = diff(before, after)
+        inside = [change for change in changes if is_within(change[0], allowed)]
+        outside = [change for change in changes if not is_within(change[0], allowed)]
+        lines = [f"  dans le périmètre : {describe(change)}" for change in inside]
+        lines += [f"  hors périmètre : {describe(change)}" for change in outside]
+    except RecursionError:
+        print(
+            "[ERREUR] document trop profondément imbriqué pour être comparé",
+            file=sys.stderr,
+        )
+        return 2
     except UsageError as exc:
         print(f"[ERREUR] {exc}", file=sys.stderr)
         return 2
 
-    changes = diff(before, after)
     if not changes:
         print("[OK] aucune modification entre les deux pages")
         return 0
-
-    inside = [change for change in changes if is_within(change[0], allowed)]
-    outside = [change for change in changes if not is_within(change[0], allowed)]
-    for change in inside:
-        print(f"  dans le périmètre : {describe(change)}")
-    for change in outside:
-        print(f"  hors périmètre : {describe(change)}")
+    print("\n".join(lines))
     if outside:
         print(f"[FAIL] {len(outside)} changement(s) hors périmètre sur {len(changes)}")
         return 1

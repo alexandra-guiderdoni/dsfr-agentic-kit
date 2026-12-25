@@ -168,6 +168,31 @@ class EditScopeTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn("/v", result.stdout)
 
+    def test_number_literal_change_is_reported_even_if_floats_compare_equal(
+        self,
+    ) -> None:
+        # Le fichier change même quand les flottants Python sont égaux après lecture.
+        for old, new in (
+            ("1e400", "1e401"),
+            ("0.0", "-0.0"),
+            ("0.1", "0.10000000000000001"),
+            ("1.0", "1.0000000000000000001"),
+        ):
+            with self.subTest(old=old, new=new):
+                a = self.write_raw("a.json", '{"v": ' + old + "}")
+                b = self.write_raw("b.json", '{"v": ' + new + "}")
+                result = self.run_check(a, b)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(f"/v : {old} -> {new}", result.stdout)
+
+    def test_identical_number_literals_are_not_a_change(self) -> None:
+        text = '{"v": 1e400, "w": -0.0, "x": 12345678901234567890123}'
+        result = self.run_check(
+            self.write_raw("a.json", text), self.write_raw("b.json", text)
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("aucune modification", result.stdout)
+
     def test_pointer_escaping_follows_rfc_6901(self) -> None:
         before = {"a/b": 1, "m~n": 1}
         after = {"a/b": 2, "m~n": 2}
@@ -189,10 +214,25 @@ class EditScopeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn("submit_lable", result.stderr)
 
+    def test_root_pointer_is_refused_because_it_disables_the_check(self) -> None:
+        result = self.run_check(
+            self.write("a.json", self.page), self.write("b.json", self.targeted()), ""
+        )
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertNotIn("[OK]", result.stdout)
+
     def test_malformed_pointer_is_a_usage_error(self) -> None:
         a = self.write("a.json", self.page)
-        for pointer in ("sections/5", "/a~2b"):
-            with self.subTest(pointer=pointer):
+        for pointer in (
+            "sections/5",
+            "/a~2b",
+            "/sections/²",
+            "/sections/⑤",
+            "/sections/-",
+            "/sections/05",
+            "/sections/" + "9" * 5000,
+        ):
+            with self.subTest(pointer=pointer[:40]):
                 result = self.run_check(a, a, pointer)
                 self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
 
@@ -203,6 +243,12 @@ class EditScopeTest(unittest.TestCase):
             "syntaxe": self.write_raw("bad.json", '{"a": '),
             "doublon": self.write_raw("dup.json", '{"a": 1, "a": 2}'),
             "nan": self.write_raw("nan.json", '{"a": NaN}'),
+            "imbrication extrême": self.write_raw(
+                "deep.json", "[" * 100_000 + "]" * 100_000
+            ),
+            "imbrication profonde": self.write_raw(
+                "deep3000.json", "[" * 3000 + "]" * 3000
+            ),
         }
         for label, path in cases.items():
             with self.subTest(cas=label):

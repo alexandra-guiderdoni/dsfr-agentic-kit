@@ -7,6 +7,8 @@
   changement hors des chemins `--allow` (pointeurs JSON), ancienne et
   nouvelle valeur comprises ; lecture seule, sans changement du schéma, du
   générateur ni de `--check` ;
+- nombres comparés tels qu'écrits, `--allow ""` refusé, pointeurs et
+  documents extrêmes rejetés en code 2 au lieu d'une trace d'erreur ;
 - régressions `scripts/tests/check-page-edit-scope.sh` sur la fixture
   « Demande de rendez-vous » : retouche du seul bouton acceptée, dérive de
   la légende « Identité du demandeur » refusée (#39).
