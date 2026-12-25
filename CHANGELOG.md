@@ -1,5 +1,16 @@
 # Journal des versions
 
+## Contrôles navigateur requis en CI — 25 décembre 2026
+
+- CI GitHub Actions `controles-navigateur` : les quatre scénarios Playwright
+  de `dsfr-components` doivent sortir `PASS`, un `SKIPPED` fait échouer le run ;
+- exécutant `scripts/check-browser-scenarios.sh` en mode `optional`, par
+  défaut et sans changement local, ou `required` ;
+- Playwright 1.65.2 et `@gouvfr/dsfr` 1.15.4 verrouillés dans
+  `ci/package-lock.json`, installés sans scripts ; version DSFR confrontée
+  à `tokens.yaml` ;
+- régression dédiée au cas « Playwright absent ».
+
 ## Installation utilisateur autonome — 22 octobre 2026
 
 - chargeur de confiance maintenu dans le kit, avec cache vérifié en lecture
