@@ -1,5 +1,13 @@
 # Journal des versions
 
+## Préparations concurrentes du cache — 25 décembre 2026
+
+- `scripts/use-dsfr-kit.py` : une préparation perdante dont le renommage
+  échoue en `EACCES` ou `EPERM` alors que le cache gagnant existe laisse le
+  vérificateur externe trancher, comme pour `EEXIST` et `ENOTEMPTY` ;
+- un échec sans cache publié reste fatal ; régressions déterministes dans
+  `scripts/tests/test_dsfr_consumer.py`.
+
 ## Python 3.12 minimum — 25 décembre 2026
 
 - minimum relevé de 3.10 à 3.12 dans `runtime.python_minimum`, désormais lu
