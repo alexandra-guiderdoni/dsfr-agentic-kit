@@ -1,0 +1,61 @@
+name: Contrôles navigateur
+
+# Un run vert prouve que les scénarios navigateur requis ont réellement tourné :
+# un scénario SKIPPED (prérequis absent) fait échouer le job.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+
+      - name: Install locked dependencies (Playwright, DSFR)
+        working-directory: ci
+        # --ignore-scripts : @gouvfr/dsfr déclare un preinstall, jamais exécuté.
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Check DSFR version against tokens.yaml
+        run: |
+          expected="$(sed -n 's/^package_version_ref: *"\{0,1\}\([0-9.]*\)"\{0,1\}.*/\1/p' design-systems/dsfr/tokens.yaml | head -1)"
+          locked="$(node -p "require('./ci/node_modules/@gouvfr/dsfr/package.json').version")"
+          test -n "$expected" || { echo "package_version_ref introuvable dans tokens.yaml" >&2; exit 1; }
+          if [ "$expected" != "$locked" ]; then
+            echo "DSFR verrouillé $locked, tokens.yaml attend $expected : mettre à jour ci/package.json" >&2
+            exit 1
+          fi
+          echo "DSFR_OFFICIAL_VERSION=$expected" >> "$GITHUB_ENV"
+
+      - name: Install Chromium
+        working-directory: ci
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Regression - Playwright absent
+        run: bash scripts/tests/check-browser-scenarios.sh
+
+      - name: Browser scenarios (required)
+        env:
+          PLAYWRIGHT_PACKAGE_DIR: ${{ github.workspace }}/ci/node_modules/playwright
+          DSFR_OFFICIAL_PACKAGE_DIR: ${{ github.workspace }}/ci/node_modules/@gouvfr/dsfr
+        run: bash scripts/check-browser-scenarios.sh --mode required
