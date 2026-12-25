@@ -30,7 +30,13 @@ DEFAULT_INVALID_EXAMPLES_DIR = SKILL_DIR / "examples" / "assembled-invalid"
 BUILDER_SCRIPT = SKILL_DIR / "scripts" / "generate_assembled_page.py"
 
 
-def ensure_jsonschema():
+def ensure_jsonschema(forwarded_args: list[str] | None = None):
+    """Importe jsonschema, sinon relance le script via uv.
+
+    `forwarded_args` porte les arguments déjà résolus en chemins absolus : la
+    relance s'exécute avec cwd=WORKSPACE, où un chemin relatif à l'appelant ne
+    désignerait plus le même dossier (issue #35).
+    """
     try:
         from jsonschema.validators import validator_for
     except ImportError:
@@ -54,7 +60,7 @@ def ensure_jsonschema():
                 "jsonschema>=4.22,<5",
                 "python",
                 str(Path(__file__).resolve()),
-                *sys.argv[1:],
+                *(sys.argv[1:] if forwarded_args is None else forwarded_args),
             ]
             if not env.get("UV_CACHE_DIR"):
                 cache_owner = os.getuid() if hasattr(os, "getuid") else "user"
@@ -224,7 +230,15 @@ def main() -> int:
     for name in ("schema", "examples_dir", "fixture_examples_dir", "invalid_examples_dir"):
         setattr(args, name, getattr(args, name).resolve())
 
-    validator_for = ensure_jsonschema()
+    forwarded = [
+        "--schema", str(args.schema),
+        "--examples-dir", str(args.examples_dir),
+        "--fixture-examples-dir", str(args.fixture_examples_dir),
+        "--invalid-examples-dir", str(args.invalid_examples_dir),
+    ]
+    if args.schema_only:
+        forwarded.append("--schema-only")
+    validator_for = ensure_jsonschema(forwarded)
     schema = load_json(args.schema)
     Validator = validator_for(schema)
     try:
