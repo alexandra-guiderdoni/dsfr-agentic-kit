@@ -15,6 +15,15 @@ résoluble depuis `node_modules`, `PLAYWRIGHT_PACKAGE_DIR` ou le cache
 manque un prérequis, le script doit sortir `SKIPPED` avec raison explicite et
 code `2`, jamais un `PASS`.
 
+Ce caractère optionnel ne vaut que sur un poste local. L'exécutant
+`scripts/check-browser-scenarios.sh` inventorie les quatre scénarios, tous
+requis, et rend un verdict par scénario. Avec `--mode optional` (défaut), un
+`SKIPPED` reste un avertissement motivé. Avec `--mode required`, utilisé par
+la CI `.github/workflows/controles-navigateur.yml`, un `SKIPPED` fait échouer
+l'exécution. Un run vert affiche donc `PASS` pour chaque scénario requis. La
+CI installe Playwright et `@gouvfr/dsfr` depuis `ci/package-lock.json`, avec
+`npm ci --ignore-scripts`.
+
 Les contrôles navigateur remplacent les liens CDN DSFR par les fichiers locaux
 du cache `DSFR_OFFICIAL_CACHE_DIR` ou `DSFR_OFFICIAL_PACKAGE_DIR`. Pour un check
 de paquet, la variable `DSFR_INTERACTIVE_SKIP_ON_RUNTIME_LOAD=1` autorise un

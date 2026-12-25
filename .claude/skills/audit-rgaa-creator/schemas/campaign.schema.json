@@ -124,6 +124,10 @@
           "authenticated": {
             "type": "boolean"
           },
+          "expect": {
+            "type": "string",
+            "minLength": 1
+          },
           "state": {
             "type": "object",
             "additionalProperties": false,

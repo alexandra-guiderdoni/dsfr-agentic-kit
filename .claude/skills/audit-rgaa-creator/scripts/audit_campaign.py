@@ -53,6 +53,11 @@ from observation_state import (
     native_state_observation,
     reject_unprepared_reports,
 )
+from page_expectation import (
+    duplicate_dom_warnings,
+    expectation_mismatch,
+    observe_rendered_page,
+)
 from probe_matrix import (
     VALIDATOR_CRITERION,
     build_probe_plan,
@@ -1493,10 +1498,45 @@ def _run_campaign_unlocked(args: argparse.Namespace) -> int:
                     code = 1
                     page_state["capture"] = "ECHEC"
                     err = "Invariant d'état non vérifié par la capture native AY11."
+                page_state.pop("capture_blocked", None)
+                page_state.pop("dom_fingerprint", None)
+                if not args.dry_run and code == 0:
+                    observed = observe_rendered_page(out_dir)
+                    if observed:
+                        page_state["dom_fingerprint"] = observed["dom_fingerprint"]
+                    mismatch = (
+                        expectation_mismatch(page["expect"], observed)
+                        if page.get("expect")
+                        else None
+                    )
+                    if mismatch:
+                        code, err = 1, mismatch
+                        page_state["capture"] = "ECHEC"
+                        page_state["capture_blocked"] = {
+                            "reason": mismatch,
+                            "expect": page["expect"],
+                        }
                 if code:
                     failures.append({"page": pid, "error": err[-500:]})
                 save_state(root, state)
-            record(state, "capture", "PARTIEL" if failures else "OK", failures=failures)
+            capture_details: dict[str, Any] = {"failures": failures}
+            warnings = duplicate_dom_warnings(
+                {
+                    page["id"]: state["pages"][page["id"]]["dom_fingerprint"]
+                    for page in config["sample"]
+                    if state["pages"][page["id"]].get("dom_fingerprint")
+                }
+            )
+            if warnings:
+                capture_details["warnings"] = warnings
+                for warning in warnings:
+                    print(f"[AVERTISSEMENT] {warning}", file=sys.stderr)
+            record(
+                state,
+                "capture",
+                "PARTIEL" if failures else "OK",
+                **capture_details,
+            )
         save_state(root, state)
 
     if not skip("collect"):
@@ -1520,6 +1560,15 @@ def _run_campaign_unlocked(args: argparse.Namespace) -> int:
                         {
                             "page": pid,
                             "error": "État demandé non observé : aucune collecte sur une capture de repli.",
+                        }
+                    )
+                    continue
+                if page_state.get("capture_blocked"):
+                    failures.append(
+                        {
+                            "page": pid,
+                            "error": "Page bloquée : "
+                            + page_state["capture_blocked"]["reason"],
                         }
                     )
                     continue
