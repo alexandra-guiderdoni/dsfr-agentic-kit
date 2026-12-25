@@ -1827,7 +1827,7 @@ class CreatorTests(unittest.TestCase):
             result.stderr,
         )
 
-    def test_campaign_without_manual_finding_keeps_previous_counts(self):
+    def test_confirmed_non_manual_finding_counts_but_is_not_marked_manual(self):
         campaign = self.init()
         finding = self.manual_finding(selector="")
         del finding["origin"]
@@ -1837,7 +1837,8 @@ class CreatorTests(unittest.TestCase):
         consolidated = (self.project / "RAPPORT-CONSOLIDE.md").read_text(
             encoding="utf-8"
         )
-        self.assertIn("- **NC-A consolidés :** 0", consolidated)
+        # Depuis #32, une NC confirmée détectée compte comme une NC-A consolidée.
+        self.assertIn("- **NC-A consolidés :** 1", consolidated)
         self.assertNotIn("Constat manuel", consolidated)
         self.assertNotIn(
             "Constat manuel",
