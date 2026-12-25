@@ -768,6 +768,10 @@ def load_validator(campaign_root: Path) -> dict[str, dict[str, Any]]:
             if message.get("type") == "error":
                 erreurs += 1
                 texte = str(message.get("message") or "")[:120]
+                largeurs = message.get("widths") or []
+                if texte and set(largeurs) < set(payload.get("widths") or []):
+                    # Erreur propre à certaines largeurs : la nommer.
+                    texte += " (" + ", ".join(f"{w} px" for w in largeurs) + ")"
                 if texte and texte not in echantillons and len(echantillons) < 5:
                     echantillons.append(texte)
             elif message.get("subType") == "warning":

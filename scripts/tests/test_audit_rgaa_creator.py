@@ -1890,6 +1890,164 @@ print("  -h, --help  show this help message and exit")
 """
 
 
+class _RenderedPageHandler(http.server.BaseHTTPRequestHandler):
+    """Sert la même étape 1 sur /a et /b (paramètre ignoré), une étape 3 sur /c."""
+
+    def do_GET(self):
+        step = "Étape 3" if self.path.startswith("/c") else "Étape 1"
+        body = (
+            f"<!doctype html><html lang='fr'><head><title>Parcours</title></head>"
+            f"<body><main><h1>{step}</h1></main></body></html>"
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        return
+
+
+# AY11 simulé : récupère l'URL demandée et écrit le HTML « rendu » attendu.
+_FAKE_AY11 = """#!{python}
+import pathlib, sys, urllib.request
+argv = sys.argv[1:]
+out = pathlib.Path(argv[argv.index("--output-dir") + 1])
+html = urllib.request.urlopen(argv[2]).read()
+(out / "page-rendered.html").write_bytes(html)
+print("{{}}")
+"""
+
+
+class PageExpectationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="audit-rgaa-expect-")
+        self.project = Path(self.tmp.name) / "campaign"
+        fake = Path(self.tmp.name) / "fake-ay11/.venv/bin/ay11"
+        fake.parent.mkdir(parents=True)
+        fake.write_text(_FAKE_AY11.format(python=sys.executable), encoding="utf-8")
+        fake.chmod(0o755)
+        self.fake_root = fake.parents[2]
+        self.server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), _RenderedPageHandler
+        )
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        self.tmp.cleanup()
+
+    def capture(self, pages):
+        """pages : liste de (chemin, expect ou None). Retourne l'état après capture."""
+        args = []
+        for path, _ in pages:
+            args += ["--page", f"{self.base}{path}::{path.strip('/')}::content"]
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "NO_PROXY": "127.0.0.1"}
+        cli = [sys.executable, str(CLI)]
+        subprocess.run(
+            [
+                *cli,
+                "init",
+                self.base,
+                "--output",
+                str(self.project),
+                "--ay11-root",
+                str(self.fake_root),
+                *args,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        campaign = self.project / "campaign.yaml"
+        config = yaml.safe_load(campaign.read_text(encoding="utf-8"))
+        for page, (_, expect) in zip(config["sample"], pages):
+            if expect is not None:
+                page["expect"] = expect
+        campaign.write_text(
+            yaml.safe_dump(config, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
+        subprocess.run(
+            [*cli, "run", str(campaign), "--only", "capture"],
+            check=False,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        return json.loads(
+            (self.project / ".creator/state.json").read_text(encoding="utf-8")
+        )
+
+    def test_identical_dom_across_pages_emits_warning(self):
+        state = self.capture([("/a?step=1", None), ("/b?step=2", None)])
+        warnings = state["phases"]["capture"].get("warnings", [])
+        self.assertEqual(1, len(warnings), warnings)
+        self.assertIn("P01", warnings[0])
+        self.assertIn("P02", warnings[0])
+        self.assertEqual(
+            state["pages"]["P01"]["dom_fingerprint"],
+            state["pages"]["P02"]["dom_fingerprint"],
+        )
+
+    def test_expect_mismatch_blocks_page(self):
+        state = self.capture([("/a?step=3", "Étape 3")])
+        page = state["pages"]["P01"]
+        self.assertEqual("ECHEC", page["capture"])
+        self.assertIn("Étape 3", page["capture_blocked"]["reason"])
+        self.assertEqual("PARTIEL", state["phases"]["capture"]["status"])
+        self.assertEqual("P01", state["phases"]["capture"]["failures"][0]["page"])
+
+    def test_blocked_page_is_not_collected(self):
+        self.capture([("/a?step=3", "Étape 3")])
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        subprocess.run(
+            [
+                sys.executable,
+                str(CLI),
+                "run",
+                str(self.project / "campaign.yaml"),
+                "--only",
+                "collect",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        state = json.loads(
+            (self.project / ".creator/state.json").read_text(encoding="utf-8")
+        )
+        self.assertNotEqual("OK", state["pages"]["P01"].get("collect"))
+        self.assertEqual("PARTIEL", state["phases"]["collect"]["status"])
+        self.assertIn(
+            "Page bloquée", state["phases"]["collect"]["failures"][0]["error"]
+        )
+
+    def test_expect_match_on_h1_or_title_passes(self):
+        for expect in ("Étape 3", "parcours"):
+            with self.subTest(expect=expect):
+                self.tmp.cleanup()
+                self.setUp()
+                state = self.capture([("/c", expect)])
+                page = state["pages"]["P01"]
+                self.assertEqual("OK", page["capture"])
+                self.assertNotIn("capture_blocked", page)
+                self.assertEqual("OK", state["phases"]["capture"]["status"])
+                self.assertNotIn("warnings", state["phases"]["capture"])
+
+    def test_without_expect_behaviour_is_unchanged(self):
+        state = self.capture([("/a", None), ("/c", None)])
+        self.assertEqual("OK", state["phases"]["capture"]["status"])
+        self.assertNotIn("capture_blocked", state["pages"]["P01"])
+        self.assertNotIn("warnings", state["phases"]["capture"])
+
+
 class BuilderMigrationTests(unittest.TestCase):
     def test_timestamp_keeps_python_3_10_datetime_api(self):
         from datetime import datetime, timezone

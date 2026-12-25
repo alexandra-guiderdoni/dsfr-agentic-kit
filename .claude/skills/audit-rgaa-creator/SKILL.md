@@ -95,6 +95,15 @@ libellé humain `BLOQUÉ-INFRA` et le code de sortie 5 ; aucune phase d’audit 
 démarre dans ce cas. Une réponse HTTP en erreur sans indice de proxy reste une
 erreur du site et ne devient pas un constat RGAA ou DSFR.
 
+Une page de `sample` accepte un champ facultatif `expect` : un texte à retrouver
+(sans tenir compte de la casse) dans `document.title` ou dans le premier `h1` de
+la page rendue. Sans correspondance, la capture de la page passe à `ECHEC` avec
+un `capture_blocked.reason` explicite, la page n'est pas collectée et ne passe
+jamais en succès. Utile pour une application à parcours côté client dont
+`?step=N` est ignoré au chargement direct. Indépendamment de `expect`, deux pages
+au DOM rendu identique déclenchent un avertissement (`phases.capture.warnings`
+de `state.json`, et stderr). Sans `expect`, rien ne change.
+
 `protocols` exécute des scripts déclarés dans `campaign.yaml` et leur fournit un JSON canonique contenant la campagne, la page, l’URL, le type et le répertoire de preuves. La sortie déclarée doit rester sous la campagne et restituer les métadonnées exactes de page.
 
 `report_capture`, activé avec `phases.report_capture: true`, lit `BUILD.json` et contrôle le portail ainsi que chaque détail RGAA/DSFR. Il produit `rapport-dsfr/captures-validation/REPORT-REVIEW.json`.
@@ -271,9 +280,15 @@ La collecte AY11 rend `external_validator_executed: false` : elle ne pratique
 que des contrôles structurels bornés (`complete_html_conformance: false`).
 Sans phase dédiée, le critère 8.2 reste hors de portée du harnais.
 
-La phase `validator` appelle le validateur HTML sur l'URL de chaque page, écrit
-`validateur-w3c/<page>.json`, et rattache erreurs et avertissements au critère
-8.2 dans la grille.
+La phase `validator` valide le DOM rendu de chaque page à chaque largeur de
+`validator.widths` (par défaut `[1280, 320]`), car les scripts du DSFR modifient
+le DOM sous 992 px. La capture AY11 sert à 1280 px ; les autres largeurs sont
+capturées par Playwright (`scripts/rendered_dom.py`). Chaque largeur a son reçu
+`validateur-w3c/<page>/w<largeur>.json` (champ `width`). La vue fusionnée
+`validateur-w3c/<page>.json` porte sur chaque message ses largeurs (`widths`) ;
+elle rattache erreurs et avertissements au critère 8.2, et l'échantillon de la
+grille nomme la largeur d'une erreur qui n'apparaît pas partout. Une largeur sans
+DOM rendu rend la page non collectée et la phase `PARTIEL`.
 
 ```yaml
 phases:
@@ -282,6 +297,7 @@ validator:
   endpoint: https://validator.w3.org/nu/   # ou un vnu local
   delay_seconds: 2                          # courtoisie envers le service public
   timeout_seconds: 90
+  widths: [1280, 320]                       # largeurs de fenêtre validées
 ```
 
 Elle est placée **après** `dsfr` et non avant `browser` : ses preuves ne servent

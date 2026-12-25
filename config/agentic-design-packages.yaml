@@ -132,6 +132,7 @@ validation:
     - scripts/tests/check-virginie-dsfr-composants.sh
     - scripts/tests/check-virginie-project-boundary.sh
     - scripts/tests/check-harness-conventions.sh
+    - scripts/tests/check-browser-scenarios.sh
   markdown:
     - documentation/DISTRIBUTION-ET-PROFILS.md
     - documentation/CONSOMMATION-VERSIONNEE.md

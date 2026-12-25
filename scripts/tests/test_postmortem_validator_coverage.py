@@ -1,10 +1,14 @@
 """Régressions des tickets kit #17 et #16 sur des campagnes jetables."""
 
+import http.server
+import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -22,6 +26,7 @@ from probe_matrix import (
     load_campaign_summaries,
     load_validator,
 )
+import validator_results
 from validator_results import validator_result
 
 
@@ -80,6 +85,32 @@ class ValidatorResultTests(unittest.TestCase):
             self.assertEqual("attempt-002.json", receipt.name)
 
 
+class ValidatorWidthMergeTests(unittest.TestCase):
+    def test_error_at_one_width_keeps_its_width_and_counts(self):
+        error = {"type": "error", "message": "Bad ARIA", "extract": "<div>"}
+        merged = validator_results.merge_width_payloads(
+            {1280: {"messages": []}, 320: {"messages": [error, dict(error)]}}
+        )
+        result = validator_result(merged)
+        self.assertTrue(result["executed"])
+        self.assertEqual(2, result["errors"])
+        self.assertEqual([[320], [320]], [m["widths"] for m in merged["messages"]])
+
+    def test_same_error_at_every_width_is_counted_once(self):
+        error = {"type": "error", "message": "Bad markup", "extract": "<p>"}
+        merged = validator_results.merge_width_payloads(
+            {1280: {"messages": [error]}, 320: {"messages": [error]}}
+        )
+        self.assertEqual(1, validator_result(merged)["errors"])
+        self.assertEqual([1280, 320], merged["messages"][0]["widths"])
+
+    def test_unexecuted_width_makes_the_page_not_collected(self):
+        merged = validator_results.merge_width_payloads(
+            {1280: {"messages": []}, 320: {"execution_failure": "dom_rendu_absent"}}
+        )
+        self.assertFalse(validator_result(merged)["executed"])
+
+
 class ValidatorCampaignTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="kit-validator-")
@@ -103,6 +134,7 @@ class ValidatorCampaignTests(unittest.TestCase):
         config["validator"] = {
             "command": f"{sys.executable} {script}",
             "delay_seconds": 0,
+            "widths": [1280],
         }
         self.config.write_text(yaml.safe_dump(config, allow_unicode=True))
         replanned = self.cli("replan", self.config)
@@ -172,6 +204,26 @@ class ValidatorCampaignTests(unittest.TestCase):
         self.assertEqual(4, result.returncode, result.stderr)
         self.assertFalse(state["pages"]["P01"]["validator"]["executed"])
 
+    def test_default_widths_keep_the_legacy_1280_result(self):
+        config = yaml.safe_load(self.config.read_text())
+        del config["validator"]["widths"]
+        self.config.write_text(yaml.safe_dump(config, allow_unicode=True))
+        self.assertEqual(0, self.cli("replan", self.config).returncode)
+        result, state = self.run_validator(
+            {"messages": [{"type": "error", "message": "Invalid HTML"}]}
+        )
+        page = state["pages"]["P01"]["validator"]
+        self.assertEqual([1280, 320], [entry["width"] for entry in page["widths"]])
+        first = page["widths"][0]
+        self.assertEqual("dom_rendu_validateur_local", first["source"])
+        self.assertEqual(1, first["errors"])
+        self.assertEqual("dom_rendu_validateur_local", page["source"])
+        for key in ("criterion", "executed", "erreurs", "avertissements", "receipt"):
+            self.assertIn(key, page)
+        receipt = json.loads((self.root / first["receipt"]).read_text())
+        self.assertEqual(1280, receipt["width"])
+        self.assertTrue((self.root / "validateur-w3c/P01.json").is_file())
+
     def test_successful_retry_preserves_the_initial_failure(self):
         result, first = self.run_validator(
             {"messages": [{"type": "non-document-error"}]}
@@ -187,6 +239,93 @@ class ValidatorCampaignTests(unittest.TestCase):
             str(archived.relative_to(self.root)),
             second["pages"]["P01"]["validator"]["receipt"],
         )
+
+
+WIDTH_DEPENDENT_PAGE = b"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Fixture</title></head>
+<body><main><h1>Fixture</h1><div id="modal"><p id="titre">Menu</p></div></main>
+<script>if (window.innerWidth < 992) document.getElementById("modal").setAttribute("aria-labelledby", "titre");</script>
+</body></html>"""
+
+
+class _WidthPageHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(WIDTH_DEPENDENT_PAGE)
+
+    def log_message(self, format, *args):
+        return
+
+
+def _chromium_unavailable():
+    if not importlib.util.find_spec("playwright"):
+        return "Playwright Python absent : DOM rendu par largeur non capturable"
+    from playwright.sync_api import sync_playwright
+
+    try:
+        with sync_playwright() as pw:
+            pw.chromium.launch(headless=True).close()
+    except Exception as exc:  # navigateur non installé
+        return f"Chromium Playwright non lançable : {type(exc).__name__}"
+    return None
+
+
+class ValidatorWidthsBrowserTests(unittest.TestCase):
+    """Régression kit #26 : DOM valide à 1280 px, invalide à 320 px."""
+
+    def setUp(self):
+        if not shutil.which("vnu"):
+            self.skipTest("vnu absent du PATH : validation réelle impossible")
+        reason = _chromium_unavailable()
+        if reason:
+            self.skipTest(reason)
+        self.server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), _WidthPageHandler
+        )
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.tmp = tempfile.TemporaryDirectory(prefix="kit-widths-")
+        self.root = Path(self.tmp.name) / "campaign"
+        url = f"http://127.0.0.1:{self.server.server_port}/"
+        initialized = ValidatorCampaignTests.cli(
+            self, "init", url, "--output", self.root, "--page", f"{url}::Accueil::homepage"
+        )
+        self.assertEqual(0, initialized.returncode, initialized.stderr)
+        self.config = self.root / "campaign.yaml"
+        config = yaml.safe_load(self.config.read_text())
+        config["validator"] = {"command": "vnu", "delay_seconds": 0}
+        config.setdefault("browser", {})["wait_ms"] = 0
+        self.config.write_text(yaml.safe_dump(config, allow_unicode=True))
+        self.assertEqual(0, ValidatorCampaignTests.cli(self, "replan", self.config).returncode)
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        self.tmp.cleanup()
+
+    def test_error_present_only_at_320_is_reported_with_its_width(self):
+        result = ValidatorCampaignTests.cli(self, "run", self.config, "--only", "validator")
+        state = json.loads((self.root / ".creator/state.json").read_text())
+        page = state["pages"]["P01"]["validator"]
+        by_width = {entry["width"]: entry for entry in page["widths"]}
+        self.assertEqual({1280, 320}, set(by_width), result.stderr)
+        self.assertTrue(by_width[1280]["executed"], by_width[1280])
+        self.assertEqual(0, by_width[1280]["errors"])
+        self.assertEqual(1, by_width[320]["errors"])
+        self.assertEqual(1, page["erreurs"])
+        self.assertEqual(0, result.returncode, result.stderr)
+        merged = json.loads((self.root / "validateur-w3c/P01.json").read_text())
+        errors = [m for m in merged["messages"] if m["type"] == "error"]
+        self.assertEqual([[320]], [m["widths"] for m in errors])
+        self.assertIn("aria-labelledby", errors[0]["message"])
+        receipt = json.loads((self.root / by_width[320]["receipt"]).read_text())
+        self.assertEqual(320, receipt["width"])
+        aggregate = load_validator(self.root)["8.2"]
+        self.assertEqual(1, aggregate["errors"])
+        self.assertTrue(any("320 px" in sample for sample in aggregate["samples"]))
 
 
 class EngineCoverageTests(unittest.TestCase):
