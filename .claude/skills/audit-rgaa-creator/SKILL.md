@@ -95,6 +95,15 @@ libellé humain `BLOQUÉ-INFRA` et le code de sortie 5 ; aucune phase d’audit 
 démarre dans ce cas. Une réponse HTTP en erreur sans indice de proxy reste une
 erreur du site et ne devient pas un constat RGAA ou DSFR.
 
+Une page de `sample` accepte un champ facultatif `expect` : un texte à retrouver
+(sans tenir compte de la casse) dans `document.title` ou dans le premier `h1` de
+la page rendue. Sans correspondance, la capture de la page passe à `ECHEC` avec
+un `capture_blocked.reason` explicite, la page n'est pas collectée et ne passe
+jamais en succès. Utile pour une application à parcours côté client dont
+`?step=N` est ignoré au chargement direct. Indépendamment de `expect`, deux pages
+au DOM rendu identique déclenchent un avertissement (`phases.capture.warnings`
+de `state.json`, et stderr). Sans `expect`, rien ne change.
+
 `protocols` exécute des scripts déclarés dans `campaign.yaml` et leur fournit un JSON canonique contenant la campagne, la page, l’URL, le type et le répertoire de preuves. La sortie déclarée doit rester sous la campagne et restituer les métadonnées exactes de page.
 
 `report_capture`, activé avec `phases.report_capture: true`, lit `BUILD.json` et contrôle le portail ainsi que chaque détail RGAA/DSFR. Il produit `rapport-dsfr/captures-validation/REPORT-REVIEW.json`.
