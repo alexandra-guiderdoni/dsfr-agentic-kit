@@ -169,6 +169,55 @@ class ConsumerTests(unittest.TestCase):
         )
         self.assertEqual(self.cli().returncode, 0)
 
+    def cli_with_rename_error(self, code, publish_winner=True):
+        """Lance l'amorce en forçant le renommage vers le cache à échouer.
+
+        Avec `publish_winner`, le cache est d'abord publié, comme par une
+        préparation concurrente gagnante, avant que l'erreur ne soit levée
+        (issue #36 : macOS a renvoyé EACCES dans ce cas).
+        """
+        wrapper = (
+            "import errno, pathlib, runpy, sys\n"
+            "real = pathlib.Path.rename\n"
+            "def rename(self, target):\n"
+            "    if pathlib.Path(target).parent.name != 'commits':\n"
+            "        return real(self, target)\n"
+            f"    if {publish_winner!r}:\n"
+            "        real(self, target)\n"
+            f"    raise OSError(errno.{code}, 'simulé', str(self), None, str(target))\n"
+            "pathlib.Path.rename = rename\n"
+            "sys.argv = sys.argv[1:]\n"
+            "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+        )
+        return run(
+            sys.executable,
+            "-B",
+            "-c",
+            wrapper,
+            BOOTSTRAP,
+            "--workspace",
+            self.workspace,
+            "--cache-root",
+            self.cache,
+        )
+
+    def test_losing_preparation_accepts_published_winner_despite_eacces(self):
+        for code in ("EACCES", "EPERM"):
+            with self.subTest(code=code):
+                if self.cache.exists():
+                    for path in self.cache.rglob("*"):
+                        if path.is_dir() and not path.is_symlink():
+                            path.chmod(0o755)
+                    shutil.rmtree(self.cache)
+                result = self.cli_with_rename_error(code)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.cli().returncode, 0)
+
+    def test_rename_error_without_published_cache_stays_fatal(self):
+        result = self.cli_with_rename_error("EACCES", publish_winner=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("simulé", result.stderr)
+
     def test_host_metadata_symlink_does_not_change_external_permissions(self):
         self.assertEqual(self.cli().returncode, 0)
         kit = (self.workspace / ".dsfr-kit").resolve()

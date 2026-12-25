@@ -120,7 +120,15 @@ def bind(workspace: Path, cache_root: Path, entry: str | None) -> Path:
                 try:
                     staging.rename(cache)
                 except OSError as error:
-                    if error.errno not in {errno.EEXIST, errno.ENOTEMPTY}:
+                    # Un gagnant concurrent a publié le cache : selon le système,
+                    # le renommage du perdant échoue en EEXIST, ENOTEMPTY ou,
+                    # sous macOS, EACCES/EPERM (issue #36).
+                    if error.errno not in {
+                        errno.EEXIST,
+                        errno.ENOTEMPTY,
+                        errno.EACCES,
+                        errno.EPERM,
+                    }:
                         raise
                     if not cache.is_dir() or cache.is_symlink():
                         raise
