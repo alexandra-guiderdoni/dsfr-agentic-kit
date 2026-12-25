@@ -1,0 +1,9 @@
+{
+  "name": "dsfr-agentic-kit-ci",
+  "private": true,
+  "description": "Dépendances verrouillées des contrôles navigateur exécutés en CI.",
+  "dependencies": {
+    "@gouvfr/dsfr": "1.15.4",
+    "playwright": "1.65.2"
+  }
+}
