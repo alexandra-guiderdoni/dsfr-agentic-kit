@@ -363,6 +363,13 @@
         "command": {
           "type": "string",
           "description": "Commande d'un validateur local, par exemple vnu. Préférée au service distant : pas de limite de débit, et elle valide le DOM rendu."
+        },
+        "widths": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "integer", "minimum": 1},
+          "description": "Largeurs de fenêtre, en pixels, auxquelles le DOM rendu est validé. Par défaut [1280, 320] : les scripts du DSFR modifient le DOM sous 992 px."
         }
       }
     }
