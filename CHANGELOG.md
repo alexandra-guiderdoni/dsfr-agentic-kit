@@ -1,5 +1,13 @@
 # Journal des versions
 
+## NC RGAA confirmées dans le rapport consolidé — 25 décembre 2026
+
+- une qualification `NC_CONFIRMEE` de `rgaa-findings.json` rattachée à une
+  instance détectée compte désormais dans « NC-A consolidés », la matrice 106,
+  le tableau par page et les fiches, comme un constat manuel confirmé ;
+- un identifiant déjà présent dans `findings.json` (format v1) n'est compté
+  qu'une fois.
+
 ## Contrôles navigateur requis en CI — 25 décembre 2026
 
 - CI GitHub Actions `controles-navigateur` : les quatre scénarios Playwright
