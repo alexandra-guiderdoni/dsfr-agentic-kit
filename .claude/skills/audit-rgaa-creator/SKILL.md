@@ -280,9 +280,15 @@ La collecte AY11 rend `external_validator_executed: false` : elle ne pratique
 que des contrôles structurels bornés (`complete_html_conformance: false`).
 Sans phase dédiée, le critère 8.2 reste hors de portée du harnais.
 
-La phase `validator` appelle le validateur HTML sur l'URL de chaque page, écrit
-`validateur-w3c/<page>.json`, et rattache erreurs et avertissements au critère
-8.2 dans la grille.
+La phase `validator` valide le DOM rendu de chaque page à chaque largeur de
+`validator.widths` (par défaut `[1280, 320]`), car les scripts du DSFR modifient
+le DOM sous 992 px. La capture AY11 sert à 1280 px ; les autres largeurs sont
+capturées par Playwright (`scripts/rendered_dom.py`). Chaque largeur a son reçu
+`validateur-w3c/<page>/w<largeur>.json` (champ `width`). La vue fusionnée
+`validateur-w3c/<page>.json` porte sur chaque message ses largeurs (`widths`) ;
+elle rattache erreurs et avertissements au critère 8.2, et l'échantillon de la
+grille nomme la largeur d'une erreur qui n'apparaît pas partout. Une largeur sans
+DOM rendu rend la page non collectée et la phase `PARTIEL`.
 
 ```yaml
 phases:
@@ -291,6 +297,7 @@ validator:
   endpoint: https://validator.w3.org/nu/   # ou un vnu local
   delay_seconds: 2                          # courtoisie envers le service public
   timeout_seconds: 90
+  widths: [1280, 320]                       # largeurs de fenêtre validées
 ```
 
 Elle est placée **après** `dsfr` et non avant `browser` : ses preuves ne servent

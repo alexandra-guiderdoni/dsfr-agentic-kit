@@ -69,7 +69,7 @@ from probe_matrix import (
     load_campaign_summaries,
     summarise,
 )
-from validator_results import validator_result
+from validator_results import merge_width_payloads, validator_result
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -455,6 +455,64 @@ def find_validator() -> str | None:
         if shutil.which(nom):
             return nom
     return None
+
+
+#: Largeurs de validation par défaut : les scripts du DSFR modifient le DOM sous 992 px.
+VALIDATOR_DEFAULT_WIDTHS = (1280, 320)
+#: `ay11 preaudit capture-browser` ne fixe pas de viewport : Playwright applique 1280 × 720.
+AY11_CAPTURE_WIDTH = 1280
+
+
+def validator_widths(config: dict[str, Any]) -> list[int]:
+    widths = (config.get("validator") or {}).get("widths") or VALIDATOR_DEFAULT_WIDTHS
+    return list(dict.fromkeys(int(width) for width in widths))
+
+
+def run_html_validator(
+    command: str | None, endpoint: str, timeout: int, rendered: Path | None, url: str
+) -> tuple[str, Any]:
+    """Valider un DOM rendu, localement ou à distance, ou à défaut le HTML servi."""
+    if command and rendered:
+        try:
+            proc = subprocess.run(
+                [
+                    *command.split(),
+                    "--format",
+                    "json",
+                    "--exit-zero-always",
+                    str(rendered),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=timeout,
+            )
+            return "dom_rendu_validateur_local", json.loads(
+                (proc.stdout or "") + (proc.stderr or "")
+            )
+        except (json.JSONDecodeError, OSError, subprocess.TimeoutExpired) as exc:
+            return "dom_rendu_validateur_local", {
+                "execution_failure": type(exc).__name__
+            }
+    agent = {"User-Agent": "audit-rgaa-creator (pré-audit RGAA local)"}
+    if rendered:
+        source = "dom_rendu_service_distant"
+        request = urllib.request.Request(
+            endpoint + "?" + urllib.parse.urlencode({"out": "json"}),
+            data=rendered.read_bytes(),
+            headers={"Content-Type": "text/html; charset=utf-8", **agent},
+        )
+    else:
+        source = "html_servi"
+        request = urllib.request.Request(
+            endpoint + "?" + urllib.parse.urlencode({"doc": url, "out": "json"}),
+            headers=agent,
+        )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return source, json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+        return source, {"execution_failure": type(exc).__name__}
 
 
 def find_ay11(root: Path | None) -> tuple[Path | None, list[str]]:
@@ -1783,12 +1841,15 @@ def _run_campaign_unlocked(args: argparse.Namespace) -> int:
             destination = root / "validateur-w3c"
             destination.mkdir(parents=True, exist_ok=True)
             failures, totaux, sources = [], {}, {}
-            for index, page in enumerate(config["sample"]):
+            largeurs = validator_widths(config)
+            # Sur une application rendue côté client, le HTML servi ne
+            # contient presque rien : les défauts naissent au rendu. Mesuré
+            # sur signal.conso.gouv.fr le 18 septembre 2026 — 2 erreurs sur
+            # le HTML servi, 9 sur le DOM rendu de la même page.
+            doms: dict[tuple[str, int], tuple[Path, str]] = {}
+            jobs = []
+            for page in config["sample"]:
                 pid = page["id"]
-                # Sur une application rendue côté client, le HTML servi ne
-                # contient presque rien : les défauts naissent au rendu. Mesuré
-                # sur signal.conso.gouv.fr le 18 septembre 2026 — 2 erreurs sur
-                # le HTML servi, 9 sur le DOM rendu de la même page.
                 page_state = state.setdefault("pages", {}).setdefault(pid, {})
                 # `replan` efface l'état de page : retrouver la capture par le
                 # disque plutôt que par l'état, et descendre dans attempt-XXX.
@@ -1800,68 +1861,86 @@ def _run_campaign_unlocked(args: argparse.Namespace) -> int:
                     rendus = sorted(
                         (root / "captures-ay11" / pid).rglob("*-rendered.html")
                     )
-                payload = None
-                if commande and rendus:
-                    sources[pid] = "dom_rendu_validateur_local"
-                    try:
-                        proc = subprocess.run(
-                            [
-                                *commande.split(),
-                                "--format",
-                                "json",
-                                "--exit-zero-always",
-                                str(rendus[0]),
-                            ],
-                            capture_output=True,
-                            text=True,
-                            check=False,
-                            timeout=delai,
-                        )
-                        payload = json.loads((proc.stdout or "") + (proc.stderr or ""))
-                    except (
-                        json.JSONDecodeError,
-                        OSError,
-                        subprocess.TimeoutExpired,
-                    ) as exc:
-                        payload = {"execution_failure": type(exc).__name__}
-                else:
-                    if index:
-                        # Le service public du W3C demande un usage courtois.
-                        time.sleep(pause)
-                    if rendus:
-                        sources[pid] = "dom_rendu_service_distant"
-                        requete = urllib.request.Request(
-                            endpoint + "?" + urllib.parse.urlencode({"out": "json"}),
-                            data=rendus[0].read_bytes(),
-                            headers={
-                                "Content-Type": "text/html; charset=utf-8",
-                                "User-Agent": "audit-rgaa-creator (pré-audit RGAA local)",
-                            },
-                        )
+                for largeur in largeurs:
+                    if rendus and largeur == AY11_CAPTURE_WIDTH:
+                        doms[pid, largeur] = (rendus[0], "ay11")
                     else:
-                        sources[pid] = "html_servi"
-                        requete = urllib.request.Request(
-                            endpoint
-                            + "?"
-                            + urllib.parse.urlencode(
-                                {"doc": page["url"], "out": "json"}
-                            ),
-                            headers={
-                                "User-Agent": "audit-rgaa-creator (pré-audit RGAA local)"
-                            },
+                        sortie = f"validateur-w3c/{pid}/dom/w{largeur}-rendered.html"
+                        (root / sortie).unlink(missing_ok=True)
+                        doms[pid, largeur] = (root / sortie, "playwright")
+                        jobs.append({"page": page, "width": largeur, "output": sortie})
+            if jobs:
+                # Les scripts du DSFR réécrivent le DOM selon la largeur : la
+                # capture AY11 (1280 px) ne suffit pas à instruire 8.2.
+                runtime = root / ".creator/validator-runtime.json"
+                write_json(
+                    runtime, {**config, "_campaign_root": str(root), "_dom_jobs": jobs}
+                )
+                run_command(
+                    [
+                        str(find_python_for_ay11(ay11)),
+                        str(SKILL_ROOT / "scripts/rendered_dom.py"),
+                        str(runtime),
+                    ],
+                    root / "logs/validator-dom.json",
+                )
+            appels_distants = 0
+            for page in config["sample"]:
+                pid = page["id"]
+                page_state = state.setdefault("pages", {}).setdefault(pid, {})
+                par_largeur, entrees = {}, []
+                for position, largeur in enumerate(largeurs):
+                    dom, origine = doms[pid, largeur]
+                    rendu = dom if dom.is_file() else None
+                    if rendu is None and position:
+                        # Le HTML servi ne dépend pas de la largeur : sans DOM
+                        # rendu, cette largeur reste non instruite.
+                        source = "dom_rendu_absent"
+                        payload = {"execution_failure": "dom_rendu_absent"}
+                    else:
+                        if rendu is None or commande is None:
+                            if appels_distants:
+                                # Le service public du W3C demande un usage courtois.
+                                time.sleep(pause)
+                            appels_distants += 1
+                        source, payload = run_html_validator(
+                            commande, endpoint, delai, rendu, page["url"]
                         )
-                    try:
-                        with urllib.request.urlopen(requete, timeout=delai) as reponse:
-                            payload = json.loads(reponse.read().decode("utf-8"))
-                    except (
-                        urllib.error.URLError,
-                        TimeoutError,
-                        json.JSONDecodeError,
-                        OSError,
-                    ) as exc:
-                        payload = {"execution_failure": type(exc).__name__}
-                receipt = write_validator_receipt(destination, pid, payload)
-                result = validator_result(payload)
+                    payload = (
+                        {**payload, "width": largeur, "dom_origin": origine}
+                        if isinstance(payload, dict)
+                        else {"width": largeur, "dom_origin": origine, "raw": payload}
+                    )
+                    receipt = write_validator_receipt(
+                        destination / pid, f"w{largeur}", payload
+                    )
+                    par_largeur[largeur] = payload
+                    resultat = validator_result(payload)
+                    entrees.append(
+                        {
+                            "width": largeur,
+                            "source": source,
+                            "executed": resultat["executed"],
+                            "reason": resultat["reason"],
+                            "errors": resultat["errors"],
+                            "warnings": resultat["warnings"],
+                            "receipt": str(receipt.relative_to(root)),
+                        }
+                    )
+                    if not resultat["executed"]:
+                        failures.append(
+                            {
+                                "page": pid,
+                                "width": largeur,
+                                "error": payload.get("execution_failure")
+                                or resultat["reason"],
+                                "receipt": str(receipt.relative_to(root)),
+                            }
+                        )
+                sources[pid] = entrees[0]["source"]
+                merged = merge_width_payloads(par_largeur)
+                receipt = write_validator_receipt(destination, pid, merged)
+                result = validator_result(merged)
                 page_state["validator"] = {
                     "criterion": VALIDATOR_CRITERION,
                     **result,
@@ -1869,20 +1948,14 @@ def _run_campaign_unlocked(args: argparse.Namespace) -> int:
                     "avertissements": result["warnings"],
                     "source": sources.get(pid),
                     "receipt": str(receipt.relative_to(root)),
+                    "widths": entrees,
                 }
                 if result["executed"]:
                     totaux[pid] = {
                         "erreurs": result["errors"],
                         "avertissements": result["warnings"],
+                        "par_largeur": {str(e["width"]): e["errors"] for e in entrees},
                     }
-                else:
-                    failures.append(
-                        {
-                            "page": pid,
-                            "error": result["reason"],
-                            "receipt": str(receipt.relative_to(root)),
-                        }
-                    )
                 save_state(root, state)
             statut = "PARTIEL" if failures else ("OK" if totaux else "IGNORÉ")
             record(
