@@ -133,6 +133,7 @@ validation:
     - scripts/tests/check-virginie-project-boundary.sh
     - scripts/tests/check-harness-conventions.sh
     - scripts/tests/check-browser-scenarios.sh
+    - scripts/tests/check-assembled-schema-uv-relative-paths.sh
   markdown:
     - documentation/DISTRIBUTION-ET-PROFILS.md
     - documentation/CONSOMMATION-VERSIONNEE.md
