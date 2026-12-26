@@ -1167,8 +1167,8 @@ function initTooltip(declencheur, tooltip) {
 ### Formulaire accessible
 
 ```html
-<label for="email">Email <span aria-label="obligatoire">*</span></label>
-<input id="email" required aria-required="true" aria-describedby="erreur-email">
+<label for="email">Email (obligatoire)</label>
+<input id="email" required aria-describedby="erreur-email">
 <span id="erreur-email" role="alert" aria-live="polite"></span>
 ```
 

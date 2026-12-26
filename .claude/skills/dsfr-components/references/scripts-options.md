@@ -238,7 +238,8 @@ doit pointer vers un paquet extrait valide, sinon sortie 2.
 | `check_header_navigation_playwright.js` | Comportement interactif JS (modales header, mega-menu, translate) en navigateur |
 | `check_interactive_components_playwright.js` | Comportement interactif (accordion, onglets, modale, affichage) en navigateur |
 | `check_generated_pages_playwright.js` | Ouverture des 12 pages générées avec les assets DSFR locaux, console propre, aucune contrainte au repos |
-| `check_deferred_validation_playwright.js <page.html>` | Validation différée d'un formulaire généré : aucun état invalide avant soumission, erreurs exposées après, nettoyage au reset ; cible le formulaire de `<main>` |
+| `check_deferred_validation_playwright.js <page.html>` | Validation différée d'un formulaire généré : aucun état invalide avant soumission, erreurs exposées après, nettoyage au reset, puis envoi possible une fois les champs exigés remplis (`completion`) ; cible le formulaire de `<main>` |
+| `check_deferred_help_playwright.js` | Aide reliée par `aria-describedby` conservée en erreur, après correction et après reset, sans doublon ; témoins sain et défectueux intégrés, sans argument |
 
 `check_generated_outputs.py --official-version` est le garde-fou binaire de
 fidélité : 0 classe `fr-*`/`ri-*` non officielle après chaque changement, dans

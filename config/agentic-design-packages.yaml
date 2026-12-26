@@ -135,6 +135,7 @@ validation:
     - scripts/tests/check-browser-scenarios.sh
     - scripts/tests/check-assembled-schema-uv-relative-paths.sh
     - scripts/tests/check-page-edit-scope.sh
+    - scripts/tests/check-deferred-completion.sh
   markdown:
     - documentation/DISTRIBUTION-ET-PROFILS.md
     - documentation/CONSOMMATION-VERSIONNEE.md

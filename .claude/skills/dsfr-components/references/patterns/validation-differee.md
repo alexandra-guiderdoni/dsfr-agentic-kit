@@ -15,6 +15,8 @@ Pattern recommandé :
 - poser `required`, `aria-required` et `pattern` en JavaScript au premier
   `submit`, juste avant `checkValidity()` ou la validation DSFR personnalisée ;
 - retirer ces contraintes au `reset` si le formulaire revient à l'état repos ;
+- à l'erreur, ajouter le message aux références `aria-describedby` déjà posées ; à
+  la correction et au `reset`, ne retirer que lui : l'aide du champ reste reliée ;
 - garder la validation serveur comme source de vérité. Sans JavaScript, il n'y
   a pas de validation client : c'est préférable à une erreur annoncée avant
   action sur un service public.

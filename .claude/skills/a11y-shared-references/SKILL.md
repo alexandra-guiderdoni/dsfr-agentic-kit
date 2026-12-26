@@ -17,7 +17,7 @@ preuve de conformité.
 | Stratégie de scan axe-core et replis | `axe-core-scan-patterns.md` |
 | Sondage des noms accessibles | `accessible-name-probe.md` |
 | Classification des violations | `violation-classification.md` |
-| Règles de classification | `classification-rules.md` |
+| Règles de classification | `../a11y-loop/references/classification-rules.md` |
 | Patterns de correction | `correction-patterns.md` |
 | Contournement anti-robot | `cloudflare-bypass.md` |
 | Critères RGAA par thématique | `rgaa-<n>-<theme>.md` |
