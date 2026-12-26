@@ -3,7 +3,8 @@
  * Verifies that a generated DSFR form (the <form> inside <main>) does not
  * expose native invalid state before user action, does expose validation
  * state after the first submit, then cleans that state when a reset control
- * exists. The page is served locally with the cached DSFR package (no CDN).
+ * exists. It then fills the required fields and submits again: a form that
+ * can no longer be completed fails (`completion`). The page is served locally with the cached DSFR package (no CDN).
  * Returns SKIPPED with exit code 2 when Playwright, Chromium or the cached
  * DSFR package is unavailable.
  */
@@ -62,6 +63,77 @@ async function readState(page) {
   });
 }
 
+const VALUES = {
+  email: 'nom@example.com', tel: '0536496827', url: 'https://example.com', number: '1', date: '2026-01-15', password: ['Essai', 2026].join('-'),
+  time: '10:30', month: '2026-01', week: '2026-W03', 'datetime-local': '2026-01-15T10:30', color: '#000091',
+};
+
+// Un envoi change la page ou ouvre un onglet ; le chargement d'une iframe n'en est pas un.
+function isMainNavigation(request) {
+  if (!request.isNavigationRequest()) return false;
+  try {
+    return request.frame().parentFrame() === null;
+  } catch {
+    return true; // nouvel onglet, cadre pas encore créé
+  }
+}
+
+// Titres et contrôles visibles : dit si la page a affiché une suite.
+const readScreen = (page) => page.evaluate(() => Array.from(document.querySelectorAll('main :is(h1, h2, h3, h4, input, select, textarea, button)'))
+  .filter((node) => node.getClientRects().length > 0)
+  .map((node) => node.id || node.textContent.trim()).join('|'));
+
+/**
+ * Parcours réussi : un message d'erreur correct ne prouve pas que l'envoi reste
+ * possible. Remplit les seuls champs exigés par le premier envoi, comme une
+ * personne le ferait (un contrôle masqué ou désactivé bloque), puis attend l'envoi.
+ * BLOCKED accuse la page ; ce que l'outil ne sait pas finir est NOT_EXERCISED.
+ */
+async function completeForm(page, submit, requests) {
+  const step = { timeout: 2000 };
+  let current = 'envoi';
+  try {
+    if (await submit.evaluate((node) => node.tabIndex < 0)) return { status: 'BLOCKED', reason: 'envoi : hors de la tabulation' };
+    await submit.click(step);
+    const form = page.locator('main form').first();
+    const required = form.locator('[required]');
+    for (let index = 0; index < await required.count(); index += 1) {
+      const field = required.nth(index);
+      const { id, tag, type, readOnly } = await field.evaluate((node) => ({ id: node.id, tag: node.tagName, type: node.type, readOnly: Boolean(node.readOnly) }));
+      if (readOnly) continue; // rempli par la page, pas par la personne
+      current = id || `champ ${index + 1}`;
+      if (type === 'file') return { status: 'NOT_EXERCISED', reason: `${current} : fichier à fournir` };
+      if (await field.evaluate((node) => node.tabIndex < 0)) return { status: 'BLOCKED', reason: `${current} : hors de la tabulation` };
+      if (type === 'checkbox' || type === 'radio') {
+        // La case DSFR est dessinée par son libellé : c'est lui qu'on active.
+        const label = form.locator(`label[for=${JSON.stringify(id)}]`).first();
+        await (await label.count() ? label : field).click(step);
+      } else if (tag === 'SELECT') {
+        await field.selectOption(await field.evaluate((node) => Array.from(node.options).find((option) => option.value && !option.disabled)?.value ?? ''), step);
+      } else {
+        await field.fill(VALUES[type] || 'Texte', step);
+      }
+    }
+    current = 'envoi';
+    if (await form.evaluate((node) => !node.checkValidity())) {
+      return { status: 'NOT_EXERCISED', reason: 'valeurs d\'essai refusées par une contrainte propre à la page' };
+    }
+    const screen = await readScreen(page);
+    requests.length = 0;
+    await submit.click(step);
+    const sent = () => requests.find((request) => request.navigation);
+    for (let wait = 0; wait < 20 && !sent(); wait += 1) await page.waitForTimeout(100);
+    if (sent()) return { status: 'SENT', request: sent().label };
+    if (await form.locator('[aria-invalid="true"]').count()) return { status: 'NOT_EXERCISED', reason: 'valeurs d\'essai refusées par une règle de la page' };
+    if (requests.length) return { status: 'NOT_EXERCISED', reason: `requête en arrière-plan, envoi non prouvé : ${requests[0].label}` };
+    if (await readScreen(page) !== screen) return { status: 'NOT_EXERCISED', reason: 'aucune requête, mais la page affiche une suite' };
+    return { status: 'BLOCKED', reason: 'formulaire valide, aucune requête envoyée' };
+  } catch (err) {
+    // Seul un contrôle qu'on n'arrive pas à actionner accuse la page.
+    return { status: err.name === 'TimeoutError' ? 'BLOCKED' : 'NOT_EXERCISED', reason: `${current} : ${err.message.split('\n')[0]}` };
+  }
+}
+
 async function main() {
   const htmlPath = process.argv[2];
   if (!htmlPath) {
@@ -110,13 +182,21 @@ async function main() {
       return;
     }
     const page = await browser.newPage();
+    const requests = [];
+    let completing = false;
+    // Contexte entier : un envoi peut ouvrir un nouvel onglet.
+    page.context().on('request', (request) => {
+      if (['document', 'fetch', 'xhr'].includes(request.resourceType())) requests.push({ label: `${request.method()} ${new URL(request.url()).pathname}`, navigation: isMainNavigation(request) });
+    });
     // Une soumission qui naviguerait (formulaire sans champ requis) rendrait
-    // l'état lu incohérent : la requête de soumission est bloquée.
-    await page.route('**/*', (route) => {
+    // l'état lu incohérent : la requête de soumission est bloquée. Aucune donnée
+    // d'essai ne part vers un service réel.
+    await page.context().route('**/*', (route) => {
       const request = route.request();
-      if (request.isNavigationRequest() && request.frame() === page.mainFrame() && request.url() !== `${server.origin}/pages/form.html`) {
+      if (request.isNavigationRequest() && request.url() !== `${server.origin}/pages/form.html`) {
         return route.abort('aborted');
       }
+      if (completing && !request.url().startsWith(`${server.origin}/`)) return route.abort('aborted');
       return route.continue();
     });
     await page.goto(`${server.origin}/pages/form.html`, { waitUntil: 'load' });
@@ -151,6 +231,9 @@ async function main() {
       afterReset = await readState(page);
     }
 
+    completing = true;
+    const completion = await completeForm(page, submit, requests);
+
     const clean = (state) => state.invalidNativeCount === 0
       && state.ariaInvalidCount === 0
       && state.requiredCount === 0
@@ -170,13 +253,14 @@ async function main() {
     const resetClean = !afterReset || clean(afterReset);
 
     const result = {
-      status: before.formFound && beforeClean && submitExposesErrors && resetClean ? 'PASS' : 'FAIL',
+      status: before.formFound && beforeClean && submitExposesErrors && resetClean && completion.status !== 'BLOCKED' ? 'PASS' : 'FAIL',
       playwright: version,
       source,
       dsfrPackage,
       dsfrVersion,
       file: absolutePath,
       resetChecked: Boolean(afterReset),
+      completion,
       invalidBeforeCount: before.invalidNativeCount,
       invalidAfterCount: afterSubmit.invalidNativeCount,
       invalidResetCount: afterReset ? afterReset.invalidNativeCount : null,

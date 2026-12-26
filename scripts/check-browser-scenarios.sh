@@ -52,6 +52,7 @@ fi
 # Inventaire : nom|statut|script|argument. Statut : requis ou optionnel.
 SCENARIOS=(
   "deferred-validation|requis|check_deferred_validation_playwright.js|$WORK/form.html"
+  "deferred-help|requis|check_deferred_help_playwright.js|"
   "interactive-components|requis|check_interactive_components_playwright.js|"
   "header-navigation|requis|check_header_navigation_playwright.js|"
   "generated-pages|requis|check_generated_pages_playwright.js|"

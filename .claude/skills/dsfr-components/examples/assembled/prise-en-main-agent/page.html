@@ -298,13 +298,28 @@
                         });
                       }
 
+                      // Ajoute ou retire la seule référence à l'erreur : une aide ou un
+                      // groupe de messages déjà cité reste relié au champ.
+                      function linkError(field, err, shown) {
+                        var refs = (field.getAttribute('aria-describedby') || '').split(/\s+/)
+                          .filter(function (ref) { return ref && ref !== errorId(field); });
+                        // Un groupe déjà cité qui contient l'erreur la décrit déjà :
+                        // la citer en plus la ferait lire deux fois.
+                        var covered = refs.some(function (ref) {
+                          var target = document.getElementById(ref);
+                          return Boolean(target && err && target.contains(err));
+                        });
+                        if (shown && !covered) refs.push(errorId(field));
+                        if (refs.length) field.setAttribute('aria-describedby', refs.join(' '));
+                        else field.removeAttribute('aria-describedby');
+                      }
+
                       function setError(field, message) {
                         var group = groupOf(field);
                         var id = errorId(field);
                         var err = document.getElementById(id);
                         if (message) {
                           field.setAttribute('aria-invalid', 'true');
-                          field.setAttribute('aria-describedby', id);
                           if (group && group.classList.contains('fr-input-group')) group.classList.add('fr-input-group--error');
                           if (group && group.classList.contains('fr-select-group')) group.classList.add('fr-select-group--error');
                           if (!err) {
@@ -325,9 +340,10 @@
                             messages.appendChild(err);
                           }
                           err.textContent = message;
+                          linkError(field, err, true);
                         } else {
                           field.removeAttribute('aria-invalid');
-                          field.removeAttribute('aria-describedby');
+                          linkError(field, err, false);
                           if (group) group.classList.remove('fr-input-group--error', 'fr-select-group--error');
                           if (err) err.remove();
                         }

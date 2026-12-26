@@ -1,5 +1,30 @@
 # Journal des versions
 
+## Exemple de formulaire et lien réparé — 26 décembre 2026
+
+- `implementation-playbook.md` : l'exemple de champ obligatoire ne pose plus
+  `aria-label` sur un `span`, interdit par « ARIA in HTML » (#41) ;
+- `a11y-shared-references` : lien réparé vers `classification-rules.md`, rangé
+  dans `a11y-loop` (#41).
+
+## Parcours réussi dans la validation différée — 26 décembre 2026
+
+- `check_deferred_validation_playwright.js` remplit les champs exigés puis
+  envoie : un contrôle masqué, hors tabulation ou un envoi toujours bloqué
+  échoue, même si les messages d'erreur sont corrects (`completion`) ;
+- un formulaire que le contrôle ne sait pas finir (règle JavaScript, fichier,
+  suite affichée sans navigation, envoi par `fetch`) est `NOT_EXERCISED` et
+  n'échoue pas ; les requêtes externes de cet essai sont bloquées ;
+- limite : ni la destination de l'envoi ni le nom des champs ne sont jugés ;
+- régression `scripts/tests/check-deferred-completion.sh` (#43).
+
+## Aide conservée par la validation différée — 26 décembre 2026
+
+- `generate_page.py` : à l'erreur, le message s'ajoute aux références
+  `aria-describedby` du champ ; à la correction et au `reset`, lui seul est
+  retiré. Un groupe de messages déjà cité n'est pas doublé ;
+- nouveau scénario navigateur `check_deferred_help_playwright.js` (#44).
+
 ## Périmètre des retouches de page.json — 26 décembre 2026
 
 - nouveau `dsfr-components/scripts/check_edit_scope.py` : compare un
