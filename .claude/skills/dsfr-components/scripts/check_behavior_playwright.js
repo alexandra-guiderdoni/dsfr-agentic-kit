@@ -180,10 +180,14 @@ async function sorting(page, recovery) {
   await page.keyboard.press('d');
   await calls(page, [], 'Tri sans confirmation');
   await first();
-  // L’ordre et le total peuvent occuper deux zones dynamiques distinctes.
-  // Comparer les annonces complètes en conservant les éventuels doublons.
+  // L’ordre et les totaux peuvent occuper plusieurs zones, dans les deux sens.
+  // Garder chaque occurrence pour détecter aussi un ajout au statut précédent.
   async function announcements() {
-    return (await liveText(page)).match(/décroissant.*?\d+ (?:résultat|dossier|élément)s?/gi) || [];
+    const text = (await liveText(page)).toLowerCase();
+    const totals = text.match(/\d+ (?:résultat|dossier|élément)s?/g) || [];
+    const orders = text.match(/décroissant/g) || [];
+    if (!orders.length || !totals.length) return [];
+    return [...orders, ...totals, ...(text.match(/tri effectué/g) || [])];
   }
   async function submit() {
     await reach(page, button);
@@ -294,11 +298,16 @@ const scenarios = {
       ['rows = await', "message.textContent = 'Tri décroissant, 6 résultats.'; rows = await", 'Tri annoncé avant réponse'],
       ['rows = await', "if (!rows.length) message.textContent = 'Tri décroissant, 4 dossiers.'; rows = await",
         'Tri annoncé avant réponse', true],
-      ['rows = await window.classer(direction);', `
+      ...['beforebegin', 'afterend'].map(position => ['rows = await window.classer(direction);', `
         if (!rows.length) message.textContent = 'Tri effectué, 4 dossiers.';
         rows = await window.classer(direction);
-        if (!rows.length) message.insertAdjacentHTML('beforebegin', '<p role="status">Ordre décroissant</p>');
-      `, 'Tri annoncé avant réponse', true],
+        if (!rows.length) message.insertAdjacentHTML('${position}', '<p role="status">Ordre décroissant</p>');
+      `, 'Tri annoncé avant réponse', true]),
+      ...['4 dossiers.', '0 dossier.', 'Tri effectué.'].map(extra => ['rows = await window.classer(direction);', `
+        if (!rows.length) message.textContent += ' ${extra}';
+        rows = await window.classer(direction);
+        if (!rows.length) message.insertAdjacentHTML('beforebegin', '<p role="status">Ordre décroissant, 0 dossier.</p>');
+      `, 'Tri annoncé avant réponse', true]),
       ['render(i);', 'return;', 'Page suivante incorrecte'],
       ["'Aucun résultat.'", "(message.setAttribute('aria-live', 'off'), 'Aucun résultat.')", 'Liste vide silencieuse', true],
     ],
