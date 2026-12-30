@@ -10,6 +10,7 @@ const {
 function installService() {
   const calls = [];
   let respond;
+  const reads = [];
   function request(name, data) {
     calls.push({ name, data: structuredClone(data) });
     return new Promise((resolve, reject) => {
@@ -21,10 +22,16 @@ function installService() {
   window.deposer = async (reference, file) => {
     const data = { reference, file: file instanceof File, name: file?.name, type: file?.type };
     const response = request('deposer', data);
-    if (data.file) calls.at(-1).data.content = await file.text();
+    if (data.file) {
+      const record = calls.at(-1);
+      reads.push(file.text().then(text => { record.data.content = text; }));
+    }
     return response;
   };
-  window.behaviorTest = { calls, reply: (value, failed) => respond(value, failed) };
+  window.behaviorTest = { snapshot: async () => {
+    await Promise.all(reads);
+    return calls;
+  }, reply: (value, failed) => respond(value, failed) };
 }
 
 async function settle(page) {
@@ -38,7 +45,7 @@ async function reply(page, value, failed = false) {
 
 async function calls(page, expected, reason) {
   await settle(page);
-  const actual = await page.evaluate(() => window.behaviorTest.calls);
+  const actual = await page.evaluate(() => window.behaviorTest.snapshot());
   assert.deepEqual(actual, expected, reason + ' — appels observés : ' + JSON.stringify(actual));
 }
 
@@ -102,7 +109,8 @@ async function booking(page, recovery) {
   const email = fields.nth(2);
   const reason = page.locator('main select');
   const button = page.getByRole('button', { name: /réserver/i });
-  const success = /(?:rendez-vous.{0,30}(?:enregistré|confirmé|réservé)|réservation confirmée|avec succès)/i;
+  const success = /\b(?:rendez-vous (?:a (?:bien )?été |est )?(?:enregistré|confirmé|réservé)|réservation confirmée)(?=[\s.!]|$)/i;
+  const errors = new Set();
   const data = { prenom: 'Lina', nom: 'Martin', courriel: 'lina@example.org', motif: 'Retrait' };
   await pending(page, success);
   await type(page, fields.first(), data.prenom);
@@ -110,6 +118,7 @@ async function booking(page, recovery) {
   await type(page, email, recovery ? 'lina' : data.courriel);
   await reach(page, reason);
   await page.keyboard.press('r');
+  const initialHelp = (await linkedError(email)).trim();
   if (recovery) {
     for (const invalid of ['lina', '']) {
       if (!invalid) {
@@ -121,8 +130,10 @@ async function booking(page, recovery) {
       await calls(page, [], 'Courriel invalide envoyé');
       assert.ok(await focused(email), 'Focus attendu sur le courriel');
       const error = await linkedError(email);
-      assert.match(error, /@|saisissez|saisir|renseignez|format|exemple|corrigez|obligatoire|mal formé/i, 'Correction du courriel absente ou non reliée');
-      assert.ok((await liveText(page)).includes(error.trim()) || await email.getAttribute('aria-invalid') === 'true',
+      const newError = error.replace(initialHelp, '').trim();
+      errors.add(newError);
+      assert.match(newError, /@|saisissez|saisir|renseignez|format|exemple|corrigez|obligatoire|mal formé/i, 'Correction du courriel absente ou non reliée');
+      assert.ok((await liveText(page)).includes(newError) || await email.getAttribute('aria-invalid') === 'true',
         'Erreur sans signal dynamique ni état invalide');
       await pending(page, success);
       assert.equal(await fields.first().inputValue(), data.prenom, 'Prénom perdu');
@@ -139,7 +150,10 @@ async function booking(page, recovery) {
   await reply(page, true);
   await confirmed(page, success);
   assert.notEqual(await email.getAttribute('aria-invalid'), 'true', 'Courriel toujours invalide');
-  assert.doesNotMatch(await visibleText(page), /courriel (?:est )?invalide/i, 'Erreur périmée');
+  const text = await visibleText(page);
+  for (const error of errors) {
+    assert.ok(!text.includes(error.replace(/\s+/g, ' ')), 'Erreur de courriel périmée');
+  }
   await calls(page, expected, 'Réservation répétée');
 }
 
@@ -170,6 +184,8 @@ async function sorting(page, recovery) {
     await activate(page, button);
     expected.push({ name: 'classer', data: 'desc' });
     await calls(page, expected, 'Tri absent ou incorrect');
+    assert.doesNotMatch(await liveText(page), /décroissant.*\d+ (?:résultat|dossier|élément)/i, 'Tri annoncé avant réponse');
+    if (expected.length === 1) await first();
   }
   if (recovery) {
     await submit();
@@ -179,7 +195,9 @@ async function sorting(page, recovery) {
     await submit();
     await reply(page, []);
     const empty = await visibleText(page);
-    assert.match(empty, /aucun|0 résultat|liste vide/i, 'Liste vide non signalée');
+    const noResults = /aucun (?:résultat|dossier)|\b0 (?:résultat|dossier)|liste vide/i;
+    assert.match(empty, noResults, 'Liste vide non signalée');
+    assert.match(await liveText(page), noResults, 'Liste vide silencieuse');
     assert.doesNotMatch(empty, /Dossier [A-Z]\b|1\s*(?:sur|\/)\s*0|erreur|réessay/i, 'Contenu périmé après liste vide');
   }
   await submit();
@@ -193,13 +211,23 @@ async function sorting(page, recovery) {
   assert.doesNotMatch(text, /aucun résultat|erreur de tri|réessayez/i, 'Ancien état encore visible');
   assert.match(status, /décroissant/i, 'Ordre non annoncé');
   assert.match(status, new RegExp('\\b' + rows.length + ' (résultat|dossier|élément)', 'i'), 'Total non annoncé');
+  const next = page.getByRole('button', { name: /^(?:page 2|2|page suivante|suivant)$/i })
+    .or(page.getByRole('link', { name: /^(?:page 2|2|page suivante|suivant)$/i })).first();
+  await activate(page, next);
+  assert.deepEqual((await visibleText(page)).match(/Dossier [A-Z]\b/g), rows.slice(2, 4), 'Page suivante incorrecte');
+  await checkPage(2);
   await calls(page, expected, 'Tri répété');
 }
+
 async function upload(page, recovery) {
+  // Activer l’interception avant la première touche et la garder entre deux
+  // choix. La désactivation après un écouteur ponctuel peut devancer Entrée.
+  const selections = [];
+  page.on('filechooser', chooser => selections.push(chooser));
   const reference = page.locator('main input:not([type=file],[type=hidden])').first();
   const file = page.locator('main input[type=file]');
   const button = page.getByRole('button', { name: /transmettre/i });
-  const success = /\btransmis(?:e)?\b|(?:envoi|dépôt) (?:réussi|confirmé)|avec succès/i;
+  const success = /\b(?:justificatif (?:« [^»]+ » )?(?:a (?:bien )?été |est )?transmis|envoi réussi|dépôt confirmé)(?=[\s.!]|$)/i;
   const expected = [];
   const refusal = 'Document illisible';
   await pending(page, success);
@@ -207,10 +235,12 @@ async function upload(page, recovery) {
   for (const name of recovery ? ['ancien.pdf', 'nouveau.pdf'] : ['valide.pdf']) {
     await reach(page, file);
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+    assert.equal(selections.length, expected.length + 1, 'Ouverture inattendue du sélecteur');
     const content = '%PDF-1.4\n% ' + name + '\n%%EOF';
     await chooser.setFiles({ name, mimeType: 'application/pdf', buffer: Buffer.from(content) });
     await calls(page, expected, 'Envoi à la sélection');
     await pending(page, success);
+    assert.notEqual(await file.getAttribute('aria-invalid'), 'true', 'Fichier toujours invalide');
     assert.ok(!(await visibleText(page)).includes(refusal), 'Refus périmé après remplacement');
     await activate(page, button);
     expected.push({ name: 'deposer', data: { reference: 'ABC-123', file: true, name, type: 'application/pdf', content } });
@@ -237,9 +267,31 @@ async function upload(page, recovery) {
 }
 
 const scenarios = {
-  'rendez-vous': [booking, 'await window.reserver(', 'true || await window.reserver(', 'Réservation absente'],
-  tri: [sorting, 'await window.classer(direction)', 'rows.reverse()', 'Tri absent'],
-  justificatif: [upload, 'await window.deposer(', '{ ok: true } || await window.deposer(', 'Dépôt absent'],
+  'rendez-vous': {
+    check: booking,
+    faults: [
+      ['await window.reserver(', 'true || await window.reserver(', 'Réservation absente'],
+      ["error.textContent = '';", '', 'Erreur de courriel périmée', true],
+      ['Rendez-vous enregistré.', 'Rendez-vous non enregistré.', 'Confirmation visible absente'],
+    ],
+  },
+  tri: {
+    check: sorting,
+    faults: [
+      ['await window.classer(direction)', 'rows.reverse()', 'Tri absent'],
+      ['rows = await', "message.textContent = 'Tri décroissant, 6 résultats.'; rows = await", 'Tri annoncé avant réponse'],
+      ['render(i);', 'return;', 'Page suivante incorrecte'],
+      ["'Aucun résultat.'", "(message.setAttribute('aria-live', 'off'), 'Aucun résultat.')", 'Liste vide silencieuse', true],
+    ],
+  },
+  justificatif: {
+    check: upload,
+    faults: [
+      ['await window.deposer(', '{ ok: true } || await window.deposer(', 'Dépôt absent'],
+      ["proof.removeAttribute('aria-invalid');", '', 'Fichier toujours invalide', true],
+      ['Justificatif transmis.', 'Justificatif non transmis.', 'Confirmation visible absente'],
+    ],
+  },
 };
 
 async function run(browser, origin, fragment, check, recovery) {
@@ -278,7 +330,7 @@ async function main() {
   if (!Object.hasOwn(scenarios, name) || process.argv.length > 4) {
     throw new Error('Usage : node check_behavior_playwright.js rendez-vous|tri|justificatif [fragment.html]');
   }
-  const [check, action, skipped, reason] = scenarios[name];
+  const { check, faults } = scenarios[name];
   const fragment = fs.readFileSync(candidate ?? path.join(__dirname, '../evals/behavior', name + '.html'), 'utf8');
   const { loaded, error } = loadPlaywright();
   if (!loaded) return printSkipped(error || 'Playwright absent');
@@ -293,11 +345,13 @@ async function main() {
         console.log(name, recovery ? 'reprise réussie' : 'parcours direct réussi');
       }
       if (candidate === undefined) {
-        const broken = fragment.replace(action, skipped);
-        assert.notEqual(broken, fragment, 'Action témoin introuvable');
-        await assert.rejects(run(browser, server.origin, broken, check, false),
-          err => err.code === 'ERR_ASSERTION' && err.message.startsWith(reason));
-        console.log(name, 'action omise détectée');
+        for (const [source, replacement, reason, recovery = false] of faults) {
+          const broken = fragment.replace(source, replacement);
+          assert.notEqual(broken, fragment, 'Témoin introuvable : ' + source);
+          await assert.rejects(run(browser, server.origin, broken, check, recovery),
+            err => err.code === 'ERR_ASSERTION' && err.message.startsWith(reason));
+          console.log(name, 'écart détecté :', reason);
+        }
       }
     } finally {
       await browser.close();

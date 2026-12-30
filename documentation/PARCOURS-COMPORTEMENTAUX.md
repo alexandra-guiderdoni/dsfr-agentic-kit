@@ -22,7 +22,7 @@ node "$check" tri
 node "$check" justificatif
 ```
 
-Sans chemin, chaque commande exerce un [exemple](../.claude/skills/dsfr-components/evals/behavior) en accès direct et après erreur. Elle exige ensuite qu’une copie privée de son appel métier échoue précisément sur l’absence de cet appel. Une exception ou un délai dépassé ne valide pas ce témoin. La CI exécute les trois commandes via `bash scripts/check-browser-scenarios.sh --mode required`.
+Sans chemin, chaque commande exerce un [exemple](../.claude/skills/dsfr-components/evals/behavior) en accès direct et après erreur. Elle rejoue ensuite des copies volontairement défectueuses. Chaque copie doit échouer sur le défaut introduit (appel omis, confirmation négative, erreur périmée, pagination inactive ou annonce incorrecte). Une exception ou un délai dépassé ne valide pas ce témoin. La CI exécute les trois commandes via `bash scripts/check-browser-scenarios.sh --mode required`.
 
 Pour tester son propre fragment, ajouter son chemin en deuxième argument. Par exemple, pour rejouer le témoin positif du tri seul, utiliser la commande suivante.
 
@@ -39,7 +39,7 @@ Utiliser un fichier HTML de confiance en français, avec son script intégré et
 | Parcours | Commandes et service fourni | Résultats vérifiés |
 | --- | --- | --- |
 | `rendez-vous` | Prénom, nom, courriel, liste de motifs avec « Retrait », puis « Réserver ». `await window.reserver({prenom, nom, courriel, motif})` renvoie `true`. | Courriel mal formé puis vide, erreur reliée et focus au champ, autres réponses conservées. Après correction, réception des quatre textes une seule fois et confirmation après réponse. |
-| `tri` | Six entrées « Dossier A » à « Dossier F », deux par page, départ en page 3. Liste Croissant puis Décroissant et bouton « Appliquer le tri ». `await window.classer('desc')` fournit les libellés, un tableau vide ou une erreur. | Explorer sans appliquer, confirmer, revenir en page 1, garder le focus sur le bouton et annoncer ordre et total. Après échec et résultat vide, réessayer avec quatre autres dossiers pour détecter les résultats codés en dur. |
+| `tri` | Six entrées « Dossier A » à « Dossier F », deux par page, départ en page 3. Liste Croissant puis Décroissant et bouton « Appliquer le tri ». `await window.classer('desc')` fournit les libellés, un tableau vide ou une erreur. | Explorer sans appliquer, confirmer, revenir en page 1, garder le focus sur le bouton et annoncer ordre et total après la réponse. Ouvrir la deuxième page et vérifier son contenu. Après échec et résultat vide, réessayer avec quatre autres dossiers pour détecter les résultats codés en dur. |
 | `justificatif` | Référence, fichier PDF et « Transmettre ». `await window.deposer(reference, fichier)` renvoie `{ok: true}` ou `{ok: false, message}`. | Sélection sans envoi, attente, nouvelle pression sur Entrée, refus relié au fichier, focus, conservation de la référence et remplacement. Vérifier le nom et le contenu du fichier reçu puis la confirmation. |
 
 ## Interpréter le résultat
