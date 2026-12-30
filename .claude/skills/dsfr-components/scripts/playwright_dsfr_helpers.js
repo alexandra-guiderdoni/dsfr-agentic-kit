@@ -320,6 +320,8 @@ async function waitForDsfr(page) {
 }
 
 module.exports = {
+  contentType,
+  resolveUnder,
   DSFR_VERSION,
   PYTHON,
   cleanup,

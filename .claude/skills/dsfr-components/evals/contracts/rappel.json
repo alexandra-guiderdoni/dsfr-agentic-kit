@@ -1,0 +1,10 @@
+{
+  "baseURL": "https://service.invalid/page.html",
+  "fill": {
+    "nom": "Exemple",
+    "telephone": "0000000000",
+    "creneau-matin": true
+  },
+  "required": ["nom", "telephone", "creneau-matin"],
+  "confirmation": "Votre demande de rappel est enregistrée."
+}

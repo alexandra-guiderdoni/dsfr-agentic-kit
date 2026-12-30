@@ -14,6 +14,8 @@ Questions adaptées de [Jeana Clark](https://www.24a11y.com/2026/upstream-access
 6. **Reprise.** Que conserve-t-on après un refus ? Comment corriger, réessayer et éviter un double envoi ?
 7. **Hypothèses.** Qu’attend-on de la personne en matière de vision, de mémoire, de compréhension ou de dextérité ? Comment vérifier cette hypothèse ?
 
+Pour un formulaire, préciser quels champs sont obligatoires et ce qui doit se produire quand **un seul** manque. Décrire le résultat avec un exemple fictif complet, soit la destination et les données de l’envoi unique, soit le texte de confirmation locale sans envoi. [Rejouer le parcours au clavier](../documentation/PARCOURS-COMPORTEMENTAUX.md#vérifier-une-page-complète-avec-une-destination-ou-une-confirmation-connue).
+
 ## Fiche à remplir par transition importante
 
 - Tâche et état initial —

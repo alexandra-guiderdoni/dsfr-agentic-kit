@@ -239,6 +239,7 @@ doit pointer vers un paquet extrait valide, sinon sortie 2.
 | `check_interactive_components_playwright.js` | Comportement interactif (accordion, onglets, modale, affichage) en navigateur |
 | `check_generated_pages_playwright.js` | Ouverture des 12 pages générées avec les assets DSFR locaux, console propre, aucune contrainte au repos |
 | `check_deferred_validation_playwright.js <page.html>` | Validation différée d'un formulaire généré : aucun état invalide avant soumission, erreurs exposées après, nettoyage au reset, puis envoi possible une fois les champs exigés remplis (`completion`) ; cible le formulaire de `<main>` |
+| `check_deferred_validation_playwright.js <page.html> --contract <contrat.json>` | Ajoute le contrôle de l’envoi ou de la confirmation et la reprise après omission de chaque champ exigé. `--contract-only` exerce ce parcours seul. Voir les [contrats de test](../evals/contracts/) |
 | `check_deferred_help_playwright.js` | Aide reliée par `aria-describedby` conservée en erreur, après correction et après reset, sans doublon ; témoins sain et défectueux intégrés, sans argument |
 
 `check_generated_outputs.py --official-version` est le garde-fou binaire de

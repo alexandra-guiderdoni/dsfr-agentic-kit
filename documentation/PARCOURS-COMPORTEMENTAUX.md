@@ -61,3 +61,37 @@ disparaître dès le remplacement et rester absents après la confirmation.
 Le contrôle cible des commandes natives, des libellés français et des mises à jour immédiates après la réponse. Il examine les textes visibles, les relations ARIA, le focus et les zones dynamiques à des étapes précises. Une formulation différente ou une mise à jour différée peut nécessiter un contrôle adapté. Le fichier synthétique teste le transport du contenu, sans analyser le format PDF.
 
 Compléter par une vérification humaine de la compréhension et de la restitution au lecteur d’écran. Un passage au vert ne démontre ni la conformité du service ni l’efficacité du brief sur un modèle donné.
+
+## Vérifier une page complète avec une destination ou une confirmation connue
+
+Avant de générer la page, noter les champs obligatoires, un exemple de saisie fictive et le résultat attendu. Garder ces attentes indépendantes du HTML à contrôler. Une omission du générateur doit rester détectable.
+
+Avec les mêmes dépendances que ci-dessus, depuis la racine du Kit, rejouer la [prise de rendez-vous](../.claude/skills/dsfr-components/evals/contracts/rendez-vous.json).
+
+```bash
+skill=.claude/skills/dsfr-components
+controle="$skill/scripts/check_deferred_validation_playwright.js"
+node "$controle" "$skill/examples/assembled/demarche-rendez-vous/page.html" \
+  --contract "$skill/evals/contracts/rendez-vous.json"
+```
+
+- Sans option, `completion.status = SENT` signale une navigation. Sa destination et ses données restent à vérifier.
+- `--contract` ajoute le parcours au clavier aux contrôles de validation différée. Lire le verdict global et le détail `contract.checks`. Si le contrat échoue, un résultat générique `SENT` ne suffit plus.
+- `--contract-only` exerce uniquement le parcours défini. Ce mode convient notamment à un formulaire qui affiche une confirmation locale ou utilise des contraintes natives au repos. Exemple pour une copie de travail dont les identifiants et le texte correspondent au [contrat de rappel](../.claude/skills/dsfr-components/evals/contracts/rappel.json).
+
+```bash
+node "$controle" ./rappel.html --contract-only "$skill/evals/contracts/rappel.json"
+```
+
+### Rédiger le contrat JSON
+
+- `baseURL` donne l’adresse fictive complète de la page. Le chemin compte pour résoudre une action relative. Le navigateur intercepte les requêtes hors ligne. Utiliser uniquement des valeurs fictives.
+- `fill` associe les identifiants HTML aux saisies, dans l’ordre souhaité. Fournir une chaîne pour un texte, un numéro, un téléphone, un courriel, une adresse ou une zone de recherche. Pour une liste simple, fournir le libellé complet accessible par frappe. Pour une case ou un groupe radio, mettre `true` sur l’identifiant du choix à cocher.
+- `required` énumère les identifiants à omettre un par un, même si le HTML ne les déclare pas obligatoires. Pour les radios, indiquer uniquement le choix prévu. Une liste vide limite le contrôle au parcours complet.
+- Choisir une seule issue. Avec `post`, indiquer `url` et les paires `fields` attendues, y compris les valeurs vides. Les clés sont ici les noms envoyés, qui peuvent différer des identifiants. Le contrôle attend un seul POST à cette URL, encodé en `application/x-www-form-urlencoded`. Chaque clé doit apparaître une fois, dans un ordre libre. Avec `confirmation`, donner le texte visible exact du succès attendu sans envoi.
+
+### Interpréter le résultat
+
+La ligne `missing: null` correspond à la demande complète. Chaque autre essai repart d’une page neuve, omet uniquement le champ indiqué, vérifie le refus, la conservation des autres valeurs et la réussite après correction dans le même onglet. Une confirmation indue, une requête imprévue ou un refus sans signal observable font échouer le contrôle. Une contrainte native avec focus, un nouvel état invalide ou un nouveau message d’erreur dans le groupe peuvent témoigner du refus.
+
+Le contrôle cible le premier formulaire de `main`, des commandes natives et une page autonome avec les ressources DSFR locales ou leur équivalent sur jsDelivr. Les requêtes étrangères au scénario, y compris les mesures d’audience, peuvent faire échouer le test. La fenêtre d’observation est de 700 ms par validation. Les fichiers, dates et heures, les listes multiples et les mises à jour plus tardives nécessitent un parcours adapté. Une commande inaccessible ou une saisie non reproduite fait échouer le test sans prouver un défaut de la page. L’interception ne prouve ni la réception par le serveur ni la restitution vocale.

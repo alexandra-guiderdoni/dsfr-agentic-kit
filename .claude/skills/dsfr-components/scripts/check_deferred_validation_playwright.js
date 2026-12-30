@@ -10,6 +10,7 @@
  */
 
 const fs = require('fs');
+const { readContract, checkContract } = require('./form_contract');
 const os = require('os');
 const path = require('path');
 const {
@@ -135,10 +136,12 @@ async function completeForm(page, submit, requests) {
 }
 
 async function main() {
-  const htmlPath = process.argv[2];
-  if (!htmlPath) {
-    throw new Error('Usage: check_deferred_validation_playwright.js <html-file>');
+  const [htmlPath, mode, contractFile] = process.argv.slice(2);
+  if (!htmlPath || (process.argv.length !== 3 && !(process.argv.length === 5 &&
+    ['--contract', '--contract-only'].includes(mode) && contractFile))) {
+    throw new Error('Usage : check_deferred_validation_playwright.js page.html [--contract|--contract-only contrat.json]');
   }
+  const spec = mode && readContract(contractFile);
   const absolutePath = path.resolve(htmlPath);
   if (!fs.existsSync(absolutePath)) {
     throw new Error(`HTML file not found: ${absolutePath}`);
@@ -165,13 +168,7 @@ async function main() {
     async () => fs.rmSync(tmpDir, { recursive: true, force: true }),
   ];
   try {
-    server = await startStaticServer([
-      { prefix: '/pages/', root: tmpDir },
-      { prefix: '/dsfr/', root: path.join(dsfrPackage, 'dist') },
-    ]);
-    const html = patchDsfrCdnToLocal(fs.readFileSync(absolutePath, 'utf8'), server.origin);
-    fs.writeFileSync(path.join(tmpDir, 'form.html'), html, 'utf8');
-
+    const sourceHtml = fs.readFileSync(absolutePath, 'utf8');
     try {
       browser = await playwright.chromium.launch({ headless: true });
     } catch (err) {
@@ -181,9 +178,21 @@ async function main() {
       );
       return;
     }
-    const page = await browser.newPage();
+    const contract = spec && await checkContract(browser, sourceHtml, dsfrPackage, spec);
+    if (mode === '--contract-only') {
+      console.log(JSON.stringify({ status: contract.status, contract, playwright: version, dsfrVersion }, null, 2));
+      process.exitCode = contract.status === 'PASS' ? 0 : 1;
+      return;
+    }
+    server = await startStaticServer([
+      { prefix: '/pages/', root: tmpDir },
+      { prefix: '/dsfr/', root: path.join(dsfrPackage, 'dist') },
+    ]);
+    const html = patchDsfrCdnToLocal(sourceHtml, server.origin);
+    fs.writeFileSync(path.join(tmpDir, 'form.html'), html, 'utf8');
+
+    const page = await browser.newPage({ serviceWorkers: 'block' });
     const requests = [];
-    let completing = false;
     // Contexte entier : un envoi peut ouvrir un nouvel onglet.
     page.context().on('request', (request) => {
       if (['document', 'fetch', 'xhr'].includes(request.resourceType())) requests.push({ label: `${request.method()} ${new URL(request.url()).pathname}`, navigation: isMainNavigation(request) });
@@ -196,7 +205,7 @@ async function main() {
       if (request.isNavigationRequest() && request.url() !== `${server.origin}/pages/form.html`) {
         return route.abort('aborted');
       }
-      if (completing && !request.url().startsWith(`${server.origin}/`)) return route.abort('aborted');
+      if (!request.url().startsWith(`${server.origin}/`)) return route.abort('aborted');
       return route.continue();
     });
     await page.goto(`${server.origin}/pages/form.html`, { waitUntil: 'load' });
@@ -231,7 +240,6 @@ async function main() {
       afterReset = await readState(page);
     }
 
-    completing = true;
     const completion = await completeForm(page, submit, requests);
 
     const clean = (state) => state.invalidNativeCount === 0
@@ -253,7 +261,9 @@ async function main() {
     const resetClean = !afterReset || clean(afterReset);
 
     const result = {
-      status: before.formFound && beforeClean && submitExposesErrors && resetClean && completion.status !== 'BLOCKED' ? 'PASS' : 'FAIL',
+      status: before.formFound && beforeClean && submitExposesErrors && resetClean && completion.status !== 'BLOCKED'
+        && (!contract || contract.status === 'PASS') ? 'PASS' : 'FAIL',
+      contract,
       playwright: version,
       source,
       dsfrPackage,

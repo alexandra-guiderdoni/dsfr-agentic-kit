@@ -1,5 +1,11 @@
 # Journal des versions
 
+## Contrôle des formulaires au clavier — 30 décembre 2026
+
+- Avec un [contrat explicite](documentation/PARCOURS-COMPORTEMENTAUX.md), le contrôle vérifie la destination, la méthode, l’encodage, les données et l’unicité de l’envoi (#43).
+- Chaque champ obligatoire est aussi omis isolément. Le contrôle vérifie le refus, la conservation des autres valeurs et la reprise après correction, y compris pour une confirmation locale (#42).
+- Le scénario navigateur `form-contract` rejoue ces cas en CI. Les règles de génération et le routage restent inchangés.
+
 ## Dépôt et pagination au clavier — 30 décembre 2026
 
 - Le contrôle du dépôt reconnaît deux confirmations d’acceptation et vérifie que le refus précédent a disparu après la réponse (#50).
