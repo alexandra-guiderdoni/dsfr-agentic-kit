@@ -80,10 +80,14 @@ async function visibleText(page) {
   return (await page.locator('main').innerText()).replace(/\s+/g, ' ');
 }
 
-async function liveText(page) {
-  return (await page.locator('main :is([role=status],[role=alert],[aria-live=polite],[aria-live=assertive]):visible')
+async function liveMessages(page) {
+  return page.locator('main :is([role=status],[role=alert],[aria-live=polite],[aria-live=assertive]):visible')
     .evaluateAll(nodes => nodes.filter(el => !el.closest('[aria-hidden=true],[aria-live=off]'))
-      .map(el => el.innerText).join(' '))).replace(/\s+/g, ' ');
+      .map(el => el.innerText));
+}
+
+async function liveText(page) {
+  return (await liveMessages(page)).join(' ').replace(/\s+/g, ' ');
 }
 
 async function linkedError(field) {
@@ -165,7 +169,7 @@ async function sorting(page, recovery) {
     const current = await page.locator('[aria-current=page]:visible').allInnerTexts();
     if (current.length) {
       assert.equal(current.length, 1, 'Plusieurs pages courantes');
-      assert.match(current[0].trim(), new RegExp('^(?:page )?' + number + '\\b', 'i'), 'Page courante incorrecte');
+      assert.match(current[0].trim(), new RegExp('^(?:page\\s+)?' + number + '\\b', 'i'), 'Page courante incorrecte');
     } else {
       assert.match(await visibleText(page), new RegExp('page ' + number + ' (?:sur|/) ', 'i'), 'Page courante absente');
     }
@@ -243,9 +247,17 @@ async function upload(page, recovery) {
   const reference = page.locator('main input:not([type=file],[type=hidden])').first();
   const file = page.locator('main input[type=file]');
   const button = page.getByRole('button', { name: /transmettre/i });
-  const success = /\b(?:justificatif (?:« [^»]+ » )?(?:a (?:bien )?été |est )?transmis|envoi réussi|dépôt confirmé)(?=[\s.!]|$)/i;
+  const transmitted = /\b(?:justificatif (?:« [^»]+ » )?(?:a (?:bien )?été |est )?transmis|envoi réussi|dépôt confirmé)(?=[\s.!]|$)/i;
+  const accepted = /justificatif accepté(?: avec succès|\. Transmission réussie)/i;
+  const success = new RegExp(transmitted.source + '|\\b' + accepted.source + '(?=[\\s.!]|$)', 'i');
+  // Une acceptation isolée dans une phrase négative ou contradictoire ne suffit pas.
+  const fullAcceptance = new RegExp('^' + accepted.source + '[.!]?$', 'i');
   const expected = [];
   const refusal = 'Document illisible';
+  async function checkRefusalCleared() {
+    assert.doesNotMatch(await visibleText(page), /Document illisible/i, 'Refus périmé après remplacement');
+    assert.equal(await file.and(page.locator('[aria-invalid=true]')).count(), 0, 'Fichier toujours invalide');
+  }
   await pending(page, success);
   await type(page, reference, 'ABC-123');
   for (const name of recovery ? ['ancien.pdf', 'nouveau.pdf'] : ['valide.pdf']) {
@@ -256,8 +268,7 @@ async function upload(page, recovery) {
     await chooser.setFiles({ name, mimeType: 'application/pdf', buffer: Buffer.from(content) });
     await calls(page, expected, 'Envoi à la sélection');
     await pending(page, success);
-    assert.notEqual(await file.getAttribute('aria-invalid'), 'true', 'Fichier toujours invalide');
-    assert.ok(!(await visibleText(page)).includes(refusal), 'Refus périmé après remplacement');
+    await checkRefusalCleared();
     await activate(page, button);
     expected.push({ name: 'deposer', data: { reference: 'ABC-123', file: true, name, type: 'application/pdf', content } });
     await calls(page, expected, 'Dépôt absent ou incorrect');
@@ -276,7 +287,10 @@ async function upload(page, recovery) {
         'Refus sans signal dynamique ni état invalide');
     } else {
       await reply(page, { ok: true });
-      await confirmed(page, success);
+      assert.match(await visibleText(page), success, 'Confirmation visible absente');
+      await checkRefusalCleared();
+      const messages = (await liveMessages(page)).map(text => text.replace(/\s+/g, ' ').trim());
+      assert.ok(messages.some(text => transmitted.test(text) || fullAcceptance.test(text)), 'Confirmation dynamique absente');
       await calls(page, expected, 'Nombre de dépôts incorrect');
     }
   }
@@ -293,7 +307,20 @@ const scenarios = {
   },
   tri: {
     check: sorting,
+    variants: [
+      ['Aucun résultat.', 'Ordre décroissant, 0 dossier. Liste vide. Page 1 sur 1.', 'statut précédent encore visible', [true]],
+      ["link.textContent = 'Page ' + i;", `link.innerHTML = 'Page <span style="display:block">' + i + '</span>';`,
+        'numéro sur deux lignes'],
+      ["link.textContent = 'Page ' + i;", "link.textContent = 'Page' + String.fromCharCode(160) + i;",
+        'espace insécable avant le numéro'],
+    ],
     faults: [
+      ['if (i === page)', 'if (i === page || i === 1)', 'Plusieurs pages courantes'],
+      ['if (i === page)', 'if (false)', 'Page courante absente'],
+      ["link.textContent = 'Page ' + i;", "link.textContent = 'Page' + String.fromCharCode(160) + (i + 1);",
+        'Page courante incorrecte'],
+      ['render(i);', "render(i); pages.querySelector('[aria-current]').textContent = 'Page 20';",
+        'Page courante incorrecte'],
       ['await window.classer(direction)', 'rows.reverse()', 'Tri absent'],
       ['rows = await', "message.textContent = 'Tri décroissant, 6 résultats.'; rows = await", 'Tri annoncé avant réponse'],
       ['rows = await', "if (!rows.length) message.textContent = 'Tri décroissant, 4 dossiers.'; rows = await",
@@ -314,7 +341,26 @@ const scenarios = {
   },
   justificatif: {
     check: upload,
+    variants: [
+      ['Justificatif transmis.', 'Justificatif accepté. Transmission réussie.', 'confirmation de transmission'],
+      ['Justificatif transmis.', 'Justificatif accepté avec succès.', 'confirmation d’acceptation'],
+      ['message.textContent = result.ok ?', 'if (result.ok) form.replaceWith(message); message.textContent = result.ok ?',
+        'confirmation à la place du formulaire'],
+    ],
     faults: [
+      ['Justificatif transmis.', 'Justificatif non accepté. Transmission échouée.', 'Confirmation visible absente'],
+      ['Justificatif transmis.', 'Justificatif accepté. Transmission échouée.', 'Confirmation visible absente'],
+      ['Justificatif transmis.', 'Aucun justificatif accepté avec succès.', 'Confirmation dynamique absente'],
+      ['Justificatif transmis.', 'Justificatif accepté avec succès. Transmission échouée.', 'Confirmation dynamique absente'],
+      ['Envoi en cours.', 'Envoi en cours. Justificatif accepté. Transmission réussie.', 'Confirmation prématurée'],
+      ['Justificatif transmis.', 'Justificatif accepté. Transmission réussie. Document illisible.', 'Refus périmé', true],
+      ["error.textContent = '';", '', 'Refus périmé', true],
+      ['if (!result.ok)', "if (result.ok) proof.setAttribute('aria-invalid', 'true'); if (!result.ok)",
+        'Fichier toujours invalide', true],
+      ['window.deposer(reference.value, proof.files[0])', 'window.deposer(reference.value)', 'Dépôt absent ou incorrect'],
+      ['<p role="status">', '<p role="status" aria-live="off">', 'Confirmation dynamique absente'],
+      ['window.deposer(reference.value, proof.files[0])', 'window.deposer(reference.value, new File([], proof.files[0].name, { type: "application/pdf" }))',
+        'Dépôt absent ou incorrect'],
       ['await window.deposer(', '{ ok: true } || await window.deposer(', 'Dépôt absent'],
       ["proof.removeAttribute('aria-invalid');", '', 'Fichier toujours invalide', true],
       ['Justificatif transmis.', 'Justificatif non transmis.', 'Confirmation visible absente'],
@@ -358,7 +404,7 @@ async function main() {
   if (!Object.hasOwn(scenarios, name) || process.argv.length > 4) {
     throw new Error('Usage : node check_behavior_playwright.js rendez-vous|tri|justificatif [fragment.html]');
   }
-  const { check, faults } = scenarios[name];
+  const { check, faults, variants = [] } = scenarios[name];
   const fragment = fs.readFileSync(candidate ?? path.join(__dirname, '../evals/behavior', name + '.html'), 'utf8');
   const { loaded, error } = loadPlaywright();
   if (!loaded) return printSkipped(error || 'Playwright absent');
@@ -373,11 +419,11 @@ async function main() {
         console.log(name, recovery ? 'reprise réussie' : 'parcours direct réussi');
       }
       if (candidate === undefined) {
-        if (name === 'tri') {
-          const detailed = fragment.replace('Aucun résultat.', 'Ordre décroissant, 0 dossier. Liste vide. Page 1 sur 1.');
-          assert.notEqual(detailed, fragment, 'Témoin de liste vide introuvable');
-          await run(browser, server.origin, detailed, check, true);
-          console.log(name, 'reprise réussie avec le statut précédent encore visible');
+        for (const [source, replacement, label, paths = [false, true]] of variants) {
+          const variant = fragment.replace(source, replacement);
+          assert.notEqual(variant, fragment, 'Témoin introuvable : ' + source);
+          for (const recovery of paths) await run(browser, server.origin, variant, check, recovery);
+          console.log(name, 'variante réussie :', label);
         }
         for (const [source, replacement, reason, recovery = false] of faults) {
           const broken = fragment.replace(source, replacement);

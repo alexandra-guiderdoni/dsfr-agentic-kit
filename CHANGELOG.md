@@ -1,5 +1,10 @@
 # Journal des versions
 
+## Dépôt et pagination au clavier — 30 décembre 2026
+
+- Le contrôle du dépôt reconnaît deux confirmations d’acceptation et vérifie que le refus précédent a disparu après la réponse (#50).
+- Le contrôle de la page courante accepte un retour à la ligne ou une espace insécable entre « Page » et le numéro (#51).
+
 ## Reprise du tri après une liste vide — 30 décembre 2026
 
 Le contrôle au clavier distingue le statut précédent encore visible d’une nouvelle annonce de résultat pendant le tri (#48).
