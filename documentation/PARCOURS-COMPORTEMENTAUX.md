@@ -44,6 +44,12 @@ Utiliser un fichier HTML de confiance en français, avec son script intégré et
 
 ## Interpréter le résultat
 
+Pour le tri, le contrôle mémorise les messages dynamiques juste avant chaque confirmation.
+Pendant l’attente, « Ordre décroissant, 0 dossier » peut rester visible si ce texte
+correspond à la réponse précédente. Une nouvelle annonce de résultat avant la réponse
+fait échouer le contrôle. Après la réponse, le test vérifie les dossiers des deux
+premières pages, l’ordre et le total annoncés.
+
 Le contrôle cible des commandes natives, des libellés français et des mises à jour immédiates après la réponse. Il examine les textes visibles, les relations ARIA, le focus et les zones dynamiques à des étapes précises. Une formulation différente ou une mise à jour différée peut nécessiter un contrôle adapté. Le fichier synthétique teste le transport du contenu, sans analyser le format PDF.
 
 Compléter par une vérification humaine de la compréhension et de la restitution au lecteur d’écran. Un passage au vert ne démontre ni la conformité du service ni l’efficacité du brief sur un modèle donné.
