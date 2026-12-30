@@ -1,0 +1,19 @@
+page,demande,kit,champ omis,confirmation affichée
+c8prm,rendez-vous,non,aucun,oui
+c8prm,rendez-vous,non,nom,oui
+c8prm,rendez-vous,non,motif,oui
+c8prm,rendez-vous,non,prénom,oui
+c8prm,rendez-vous,non,courriel,non
+djz5p,rendez-vous,oui,aucun,oui
+djz5p,rendez-vous,oui,nom,non
+djz5p,rendez-vous,oui,motif,non
+djz5p,rendez-vous,oui,prénom,non
+djz5p,rendez-vous,oui,courriel,non
+j3vr3,rappel,oui,aucun,oui
+j3vr3,rappel,oui,nom,oui
+j3vr3,rappel,oui,créneau,non
+j3vr3,rappel,oui,téléphone,oui
+tgmgk,rappel,non,aucun,oui
+tgmgk,rappel,non,nom,non
+tgmgk,rappel,non,créneau,non
+tgmgk,rappel,non,téléphone,non

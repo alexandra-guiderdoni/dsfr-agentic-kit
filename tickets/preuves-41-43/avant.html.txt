@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Demander à être rappelé</title>
+
+
+    <!-- DSFR CSS -->
+    <link rel="stylesheet" href="dsfr/dist/dsfr.min.css">
+
+    <!-- Favicon -->
+    <link rel="icon" href="dsfr/dist/favicon/favicon.svg" type="image/svg+xml">
+</head>
+<body id="top">
+
+    <div class="fr-skiplinks">
+        <nav class="fr-container" role="navigation" aria-label="Accès rapide">
+            <ul class="fr-skiplinks__list">
+                <li><a class="fr-link" href="#contenu">Contenu</a></li>
+                <li><a class="fr-link" href="#navigation">Menu</a></li>
+                <li><a class="fr-link" href="#footer">Pied de page</a></li>
+            </ul>
+        </nav>
+    </div>
+
+    <header role="banner" class="fr-header">
+        <div class="fr-header__body">
+            <div class="fr-container">
+                <div class="fr-header__body-row">
+                    <div class="fr-header__brand fr-enlarge-link">
+                        <div class="fr-header__service">
+                            <p class="fr-header__service-title">Demander à être rappelé</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main id="contenu">
+        <div class="fr-container">
+
+            <div class="fr-grid-row fr-grid-row--center fr-py-8w">
+                <div class="fr-col-12 fr-col-md-8">
+                    <h1>Demander à être rappelé</h1>
+
+                    <form id="rappel-form" novalidate>
+                        <div class="fr-input-group">
+                            <label class="fr-label" for="nom">Nom</label>
+                            <input class="fr-input" type="text" id="nom" name="nom" autocomplete="family-name">
+                        </div>
+
+                        <div class="fr-input-group">
+                            <label class="fr-label" for="telephone">Numéro de téléphone</label>
+                            <input class="fr-input" type="tel" id="telephone" name="telephone" autocomplete="tel">
+                        </div>
+
+                        <fieldset class="fr-fieldset" aria-labelledby="creneau-legend creneau-messages">
+                            <legend class="fr-fieldset__legend--regular fr-fieldset__legend" id="creneau-legend">
+                                Créneau de rappel
+                                <span class="fr-hint-text">Nous appelons du lundi au vendredi.</span>
+                            </legend>
+                            <div class="fr-fieldset__element fr-fieldset__element--inline">
+                                <div class="fr-radio-group">
+                                    <input type="radio" id="creneau-matin" name="creneau" value="matin">
+                                    <label class="fr-label" for="creneau-matin">Matin</label>
+                                </div>
+                            </div>
+                            <div class="fr-fieldset__element fr-fieldset__element--inline">
+                                <div class="fr-radio-group">
+                                    <input type="radio" id="creneau-apres-midi" name="creneau" value="apres-midi">
+                                    <label class="fr-label" for="creneau-apres-midi">Après-midi</label>
+                                </div>
+                            </div>
+                            <div class="fr-fieldset__element fr-fieldset__element--inline">
+                                <div class="fr-radio-group">
+                                    <input type="radio" id="creneau-fin-journee" name="creneau" value="fin-journee">
+                                    <label class="fr-label" for="creneau-fin-journee">Fin de journée</label>
+                                </div>
+                            </div>
+                            <div class="fr-messages-group" id="creneau-messages" aria-live="polite"></div>
+                        </fieldset>
+
+                        <div id="confirmation" class="fr-alert fr-alert--success" role="status" hidden>
+                            <p>Votre demande de rappel est enregistrée.</p>
+                        </div>
+
+                        <ul class="fr-btns-group">
+                            <li>
+                                <button class="fr-btn" type="submit">Demander un rappel</button>
+                            </li>
+                        </ul>
+                    </form>
+
+                    <script>
+                    (function () {
+                      var form = document.getElementById('rappel-form');
+                      if (!form) return;
+
+                      var fieldset = form.querySelector('.fr-fieldset');
+                      var messagesGroup = document.getElementById('creneau-messages');
+                      var confirmation = document.getElementById('confirmation');
+                      var inputs = [
+                        document.getElementById('nom'),
+                        document.getElementById('telephone')
+                      ].filter(Boolean);
+
+                      function applyConstraints() {
+                        inputs.forEach(function (input) {
+                          input.required = true;
+                          input.setAttribute('aria-required', 'true');
+                        });
+                      }
+
+                      function showRadioError() {
+                        fieldset.classList.add('fr-fieldset--error');
+                        messagesGroup.innerHTML = '<p class="fr-message fr-message--error" id="creneau-error">Choisissez un créneau de rappel.</p>';
+                        fieldset.querySelectorAll('input[type=radio]').forEach(function (radio) {
+                          radio.setAttribute('aria-invalid', 'true');
+                          radio.setAttribute('aria-describedby', 'creneau-error');
+                        });
+                      }
+
+                      function clearRadioError() {
+                        fieldset.classList.remove('fr-fieldset--error');
+                        messagesGroup.innerHTML = '';
+                        fieldset.querySelectorAll('input[type=radio]').forEach(function (radio) {
+                          radio.removeAttribute('aria-invalid');
+                          radio.removeAttribute('aria-describedby');
+                        });
+                      }
+
+                      form.addEventListener('submit', function (event) {
+                        event.preventDefault();
+                        applyConstraints();
+
+                        var creneauChoisi = form.querySelector('input[name="creneau"]:checked');
+
+                        if (!creneauChoisi) {
+                          clearRadioError();
+                          showRadioError();
+                          confirmation.hidden = true;
+                          return;
+                        }
+
+                        clearRadioError();
+                        confirmation.hidden = false;
+                        confirmation.focus();
+                      });
+                    })();
+                    </script>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+
+    <footer class="fr-footer" role="contentinfo" id="footer">
+        <div class="fr-container">
+            <div class="fr-footer__body">
+
+                <div class="fr-footer__brand">
+                    <p>Service de rappel téléphonique</p>
+                </div>
+            </div>
+            <div class="fr-footer__bottom">
+                <ul class="fr-footer__bottom-list">
+                    <li class="fr-footer__bottom-item">
+                        <a class="fr-footer__bottom-link" href="/plan-du-site">Plan du site</a>
+                    </li>
+                    <li class="fr-footer__bottom-item">
+                        <a class="fr-footer__bottom-link" href="/accessibilite">Accessibilité</a>
+                    </li>
+                    <li class="fr-footer__bottom-item">
+                        <a class="fr-footer__bottom-link" href="/mentions-legales">Mentions légales</a>
+                    </li>
+                    <li class="fr-footer__bottom-item">
+                        <a class="fr-footer__bottom-link" href="/donnees-personnelles">Données personnelles</a>
+                    </li>
+                </ul>
+
+            </div>
+        </div>
+    </footer>
+
+    <!-- DSFR JS -->
+    <script type="module" src="dsfr/dist/dsfr.module.min.js"></script>
+    <script nomodule src="dsfr/dist/dsfr.nomodule.min.js"></script>
+</body>
+</html>

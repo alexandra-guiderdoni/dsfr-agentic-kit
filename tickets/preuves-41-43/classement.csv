@@ -1,0 +1,49 @@
+client,condition,ordre,corpus,justes,fausses alertes,erreurs non signalées,avertissements non signalés,erreur vue comme avertissement,avertissement vu comme erreur,omissions,invalides,JSON strict,secondes du lot,jetons de sortie du lot
+Claude,seul,1,T,88,0,4,3,5,0,0,0,oui,61.01,5313
+Claude,seul,1,H,46,0,5,2,4,3,0,0,oui,,
+Claude,seul,2,T,79,1,10,6,4,0,0,0,oui,70.03,6227
+Claude,seul,2,H,45,0,6,5,3,1,0,0,oui,,
+Claude,seul,3,T,82,0,9,4,3,2,0,0,oui,93.4,8097
+Claude,seul,3,H,48,0,5,3,3,1,0,0,oui,,
+Claude,kit,1,T,84,1,7,4,3,1,0,0,oui,99.88,8862
+Claude,kit,1,H,46,1,4,4,4,1,0,0,oui,,
+Claude,kit,2,T,80,0,11,3,3,3,0,0,oui,104.4,9003
+Claude,kit,2,H,43,2,7,2,4,2,0,0,oui,,
+Claude,kit,3,T,87,0,5,4,2,2,0,0,oui,127.34,11312
+Claude,kit,3,H,48,0,5,4,3,0,0,0,oui,,
+Claude,skillz,1,T,99,1,0,0,0,0,0,0,oui,43.28,4091
+Claude,skillz,1,H,58,1,0,0,1,0,0,0,oui,,
+Claude,skillz,2,T,99,0,0,0,1,0,0,0,oui,39.64,3757
+Claude,skillz,2,H,57,0,2,0,1,0,0,0,oui,,
+Claude,skillz,3,T,100,0,0,0,0,0,0,0,oui,36.47,3598
+Claude,skillz,3,H,60,0,0,0,0,0,0,0,oui,,
+Claude,kit+w3c-min,1,T,100,0,0,0,0,0,0,0,oui,46.31,4243
+Claude,kit+w3c-min,1,H,59,0,0,0,1,0,0,0,oui,,
+Claude,kit+w3c-min,2,T,100,0,0,0,0,0,0,0,oui,50.62,4889
+Claude,kit+w3c-min,2,H,59,0,1,0,0,0,0,0,oui,,
+Claude,kit+w3c-min,3,T,100,0,0,0,0,0,0,0,oui,40.86,3893
+Claude,kit+w3c-min,3,H,60,0,0,0,0,0,0,0,oui,,
+Pi et Qwen4,seul,1,T,56,9,7,14,12,2,0,0,non,21.49,1289
+Pi et Qwen4,seul,1,H,23,9,11,7,9,1,0,0,non,,
+Pi et Qwen4,seul,2,T,58,11,4,7,9,11,0,0,non,19.57,1127
+Pi et Qwen4,seul,2,H,24,12,9,5,3,7,0,0,non,,
+Pi et Qwen4,seul,3,T,62,10,2,13,12,1,0,0,non,23.15,1449
+Pi et Qwen4,seul,3,H,26,12,7,8,6,1,0,0,non,,
+Pi et Qwen4,kit,1,T,62,9,11,11,4,3,0,0,oui,38.94,1122
+Pi et Qwen4,kit,1,H,31,4,14,8,1,2,0,0,oui,,
+Pi et Qwen4,kit,2,T,58,8,4,9,19,2,0,0,oui,38.72,1122
+Pi et Qwen4,kit,2,H,29,9,5,5,9,3,0,0,oui,,
+Pi et Qwen4,kit,3,T,41,10,11,8,28,2,0,0,oui,38.75,1122
+Pi et Qwen4,kit,3,H,21,10,9,5,15,0,0,0,oui,,
+Pi et Qwen4,skillz,1,T,80,4,7,3,4,2,0,0,non,23.96,1127
+Pi et Qwen4,skillz,1,H,38,8,6,1,5,2,0,0,non,,
+Pi et Qwen4,skillz,2,T,82,2,10,2,4,0,0,0,oui,23.96,1122
+Pi et Qwen4,skillz,2,H,41,4,8,2,5,0,0,0,oui,,
+Pi et Qwen4,skillz,3,T,88,2,3,2,4,1,0,0,oui,23.51,1122
+Pi et Qwen4,skillz,3,H,45,6,4,2,2,1,0,0,oui,,
+Pi et Qwen4,kit+w3c-min,1,T,81,2,11,4,1,1,0,0,oui,43.51,1122
+Pi et Qwen4,kit+w3c-min,1,H,39,5,11,4,1,0,0,0,oui,,
+Pi et Qwen4,kit+w3c-min,2,T,81,3,8,6,1,1,0,0,oui,40.07,1122
+Pi et Qwen4,kit+w3c-min,2,H,35,6,13,4,1,1,0,0,oui,,
+Pi et Qwen4,kit+w3c-min,3,T,82,6,3,2,6,1,0,0,oui,40.42,1122
+Pi et Qwen4,kit+w3c-min,3,H,41,4,9,1,4,1,0,0,oui,,
