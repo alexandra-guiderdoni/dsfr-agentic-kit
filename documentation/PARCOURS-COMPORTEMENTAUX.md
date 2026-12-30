@@ -48,7 +48,15 @@ Pour le tri, le contrôle mémorise les messages dynamiques juste avant chaque c
 Pendant l’attente, « Ordre décroissant, 0 dossier » peut rester visible si ce texte
 correspond à la réponse précédente. Une nouvelle annonce de résultat avant la réponse
 fait échouer le contrôle. Après la réponse, le test vérifie les dossiers des deux
-premières pages, l’ordre et le total annoncés.
+premières pages, l’ordre et le total annoncés. Quand la page courante est signalée
+par `aria-current="page"`, un seul repère visible doit désigner le numéro attendu
+(3, puis 1, puis 2). « Page » et le numéro peuvent être sur deux lignes.
+
+Pour le dépôt, « Justificatif accepté. Transmission réussie. » et « Justificatif
+accepté avec succès. » sont aussi reconnus. La confirmation doit être visible et
+annoncée dans une zone dynamique après la réponse positive à un dépôt unique.
+Après un refus, le message « Document illisible » et l’état invalide doivent
+disparaître dès le remplacement et rester absents après la confirmation.
 
 Le contrôle cible des commandes natives, des libellés français et des mises à jour immédiates après la réponse. Il examine les textes visibles, les relations ARIA, le focus et les zones dynamiques à des étapes précises. Une formulation différente ou une mise à jour différée peut nécessiter un contrôle adapté. Le fichier synthétique teste le transport du contenu, sans analyser le format PDF.
 
