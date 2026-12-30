@@ -1,0 +1,21 @@
+série,paire,page,demande,condition,graine,durée en secondes,dans le budget,jetons de sortie,appels du Kit réussis,tâche réussie,exigences satisfaites,exigences,écarts dans la grille
+26 décembre,1,kkg6f,rdv,A,101,74.0,1,4253,0,1,23,23,
+26 décembre,1,scbdj,rdv,B,101,480.0,0,17995,9,1,23,23,
+26 décembre,1,kw2bx,rappel,B,201,252.7,1,12708,11,1,23,24,invalide_expose
+26 décembre,1,j535x,rappel,A,201,114.5,1,5295,0,1,21,24,aides_rattachees / style_erreur_dsfr / aide_conservee
+26 décembre,2,sktzm,rdv,B,102,480.1,0,16781,9,1,23,23,
+26 décembre,2,j7pfd,rdv,A,102,432.1,1,26901,0,1,23,23,
+26 décembre,2,rfqq2,rappel,A,202,480.1,0,27854,0,1,23,24,invalide_expose
+26 décembre,2,m8c6t,rappel,B,202,373.7,1,20546,14,1,24,24,
+26 décembre,3,xfrdx,rdv,A,103,70.8,1,4367,0,1,23,23,
+26 décembre,3,n932q,rdv,B,103,195.3,1,10053,10,1,23,23,
+26 décembre,3,zj5dc,rappel,B,203,214.0,1,10837,8,1,23,24,invalide_expose
+26 décembre,3,kfrmt,rappel,A,203,164.1,1,9262,0,1,23,24,invalide_expose
+26 décembre,4,qj4m5,rdv,B,104,299.6,1,19216,8,1,23,23,
+26 décembre,4,hx6kh,rdv,A,104,134.6,1,7688,0,1,23,23,
+26 décembre,4,trm35,rappel,A,204,480.1,0,24702,0,1,23,24,invalide_expose
+26 décembre,4,xk4p9,rappel,B,204,459.3,1,23781,10,1,23,24,invalide_expose
+30 décembre,5,c8prm,rdv,A,105,72.2,1,4186,0,1,23,23,
+30 décembre,5,djz5p,rdv,B,105,240.0,0,14220,26,1,23,23,
+30 décembre,5,j3vr3,rappel,B,205,240.0,0,8251,9,1,24,24,
+30 décembre,5,tgmgk,rappel,A,205,240.1,0,2190,0,1,23,24,invalide_expose

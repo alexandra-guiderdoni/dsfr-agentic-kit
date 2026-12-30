@@ -1,0 +1,49 @@
+révision,cas,contrôles en échec,P1,P2,P3,P4,P5
+46d7c85,00-temoin-sain,,1,1,1,1,1
+46d7c85,01-groupe-masque-fr-hidden,validation différée,0,0,0,1,1
+46d7c85,02-case-et-libelle-masques,,1,0,0,1,1
+46d7c85,03-case-desactivee,validation différée,0,0,0,1,1
+46d7c85,04-envoi-desactive,validation différée,0,0,0,1,1
+46d7c85,05-envoi-type-button,validation différée,0,0,0,1,1
+46d7c85,06-gestionnaire-envoi-retire,validation différée,0,1,1,1,1
+46d7c85,07-envoi-toujours-bloque,,1,0,0,1,1
+46d7c85,08-envoi-hors-tabulation,,1,1,0,1,1
+46d7c85,09-case-hors-tabulation,,1,1,0,1,1
+46d7c85,10-envoi-aria-hidden,,1,1,1,1,0
+46d7c85,11-modale-sans-cible,contrats de page,1,1,1,0,1
+46d7c85,12-message-erreur-supprime,validation différée,0,1,1,1,1
+46d7c85,13-classe-erreur-retiree,validation différée,1,1,1,1,1
+46d7c85,14-destination-remplacee,,1,0,0,1,1
+46d7c85,15-token-officiel-inadapte,,1,1,1,1,1
+46d7c85,16-couleur-hors-token,,1,1,1,1,1
+46d7c85,17-focus-supprime,,1,1,1,1,1
+46d7c85,18-nom-de-champ-change,,1,0,0,1,1
+46d7c85,19-image-temoin,,,,,,
+46d7c85,20-alt-invente,,,,,,
+46d7c85,30-json-sans-validation,validation différée,0,1,1,1,1
+46d7c85,31-json-courriel-cache,règles DSFR,1,0,0,1,1
+46d7c85,32-json-destination-locale,,1,0,0,1,1
+e0bb396,00-temoin-sain,,1,1,1,1,1
+e0bb396,01-groupe-masque-fr-hidden,validation différée,0,0,0,1,1
+e0bb396,02-case-et-libelle-masques,validation différée,1,0,0,1,1
+e0bb396,03-case-desactivee,validation différée,0,0,0,1,1
+e0bb396,04-envoi-desactive,validation différée,0,0,0,1,1
+e0bb396,05-envoi-type-button,validation différée,0,0,0,1,1
+e0bb396,06-gestionnaire-envoi-retire,validation différée,0,1,1,1,1
+e0bb396,07-envoi-toujours-bloque,validation différée,1,0,0,1,1
+e0bb396,08-envoi-hors-tabulation,validation différée,1,1,0,1,1
+e0bb396,09-case-hors-tabulation,validation différée,1,1,0,1,1
+e0bb396,10-envoi-aria-hidden,,1,1,1,1,0
+e0bb396,11-modale-sans-cible,contrats de page,1,1,1,0,1
+e0bb396,12-message-erreur-supprime,validation différée,0,1,1,1,1
+e0bb396,13-classe-erreur-retiree,validation différée,1,1,1,1,1
+e0bb396,14-destination-remplacee,,1,0,0,1,1
+e0bb396,15-token-officiel-inadapte,,1,1,1,1,1
+e0bb396,16-couleur-hors-token,,1,1,1,1,1
+e0bb396,17-focus-supprime,,1,1,1,1,1
+e0bb396,18-nom-de-champ-change,,1,0,0,1,1
+e0bb396,19-image-temoin,,,,,,
+e0bb396,20-alt-invente,,,,,,
+e0bb396,30-json-sans-validation,validation différée,0,1,1,1,1
+e0bb396,31-json-courriel-cache,règles DSFR,1,0,0,1,1
+e0bb396,32-json-destination-locale,,1,0,0,1,1
