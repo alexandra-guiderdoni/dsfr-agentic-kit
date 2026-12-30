@@ -55,6 +55,9 @@ SCENARIOS=(
   "deferred-help|requis|check_deferred_help_playwright.js|"
   "interactive-components|requis|check_interactive_components_playwright.js|"
   "header-navigation|requis|check_header_navigation_playwright.js|"
+  "rendez-vous|requis|check_behavior_playwright.js|rendez-vous"
+  "tri|requis|check_behavior_playwright.js|tri"
+  "justificatif|requis|check_behavior_playwright.js|justificatif"
   "generated-pages|requis|check_generated_pages_playwright.js|"
 )
 

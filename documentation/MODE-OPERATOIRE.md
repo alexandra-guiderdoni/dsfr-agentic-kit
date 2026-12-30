@@ -66,6 +66,10 @@ Contraintes ou inconnues :
 Une information manquante doit être signalée. Elle ne doit pas être remplacée
 par une donnée administrative inventée.
 
+Pour une interaction, compléter au besoin le [brief comportemental](../templates/brief-comportemental.md).
+Il aide à préciser les effets attendus avant génération. Pour une réservation,
+un tri ou un dépôt, on peut ensuite [rejouer le parcours au clavier](PARCOURS-COMPORTEMENTAUX.md).
+
 ## 2. Choisir le parcours
 
 | Objectif | Parcours | Artefacts principaux |

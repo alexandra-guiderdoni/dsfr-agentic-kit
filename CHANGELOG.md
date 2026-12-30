@@ -1,5 +1,10 @@
 # Journal des versions
 
+## Brief facultatif et contrôles au clavier — 30 décembre 2026
+
+- [Sept questions](templates/brief-comportemental.md) pour préciser le comportement des interactions avant génération.
+- [Trois contrôles Playwright](documentation/PARCOURS-COMPORTEMENTAUX.md) pour la réservation, le tri et le dépôt, avec exemples synthétiques et contre-exemples en CI (#46).
+
 ## Exemple de formulaire et lien réparé — 26 décembre 2026
 
 - `implementation-playbook.md` : l'exemple de champ obligatoire ne pose plus

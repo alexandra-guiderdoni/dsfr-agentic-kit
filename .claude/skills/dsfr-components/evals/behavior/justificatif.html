@@ -1,0 +1,34 @@
+<form id="upload">
+  <label for="reference">Référence du dossier</label><input class="fr-input" id="reference" required>
+  <label for="proof">Justificatif</label>
+  <input class="fr-upload" id="proof" type="file" accept="application/pdf" aria-describedby="error" required>
+  <p id="error" role="alert"></p>
+  <button class="fr-btn">Transmettre</button>
+  <p role="status"></p>
+</form>
+<script>
+  const form = document.querySelector('#upload');
+  const { reference, proof } = form.elements;
+  const button = form.querySelector('button');
+  const error = form.querySelector('#error');
+  const message = form.querySelector('[role=status]');
+  proof.addEventListener('change', () => {
+    error.textContent = '';
+    message.textContent = '';
+    proof.removeAttribute('aria-invalid');
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    message.textContent = 'Envoi en cours.';
+    const result = await window.deposer(reference.value, proof.files[0]);
+    button.disabled = false;
+    message.textContent = result.ok ? 'Justificatif transmis.' : '';
+    if (!result.ok) {
+      error.textContent = result.message + ' Choisissez un autre fichier.';
+      proof.setAttribute('aria-invalid', 'true');
+      proof.focus();
+    }
+  });
+</script>
