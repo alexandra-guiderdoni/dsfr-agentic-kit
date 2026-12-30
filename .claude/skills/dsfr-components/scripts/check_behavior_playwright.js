@@ -180,11 +180,27 @@ async function sorting(page, recovery) {
   await page.keyboard.press('d');
   await calls(page, [], 'Tri sans confirmation');
   await first();
+  // L’ordre et les totaux peuvent occuper plusieurs zones, dans les deux sens.
+  // Garder chaque occurrence pour détecter aussi un ajout au statut précédent.
+  async function announcements() {
+    const text = (await liveText(page)).toLowerCase();
+    const totals = text.match(/\d+ (?:résultat|dossier|élément)s?/g) || [];
+    const orders = text.match(/décroissant/g) || [];
+    if (!orders.length || !totals.length) return [];
+    return [...orders, ...totals, ...(text.match(/tri effectué/g) || [])];
+  }
   async function submit() {
-    await activate(page, button);
+    await reach(page, button);
+    const previous = await announcements();
+    await page.keyboard.press('Enter');
+    await settle(page);
     expected.push({ name: 'classer', data: 'desc' });
     await calls(page, expected, 'Tri absent ou incorrect');
-    assert.doesNotMatch(await liveText(page), /décroissant.*\d+ (?:résultat|dossier|élément)/i, 'Tri annoncé avant réponse');
+    for (const message of await announcements()) {
+      const index = previous.indexOf(message);
+      assert.notEqual(index, -1, 'Tri annoncé avant réponse : ' + message);
+      previous.splice(index, 1);
+    }
     if (expected.length === 1) await first();
   }
   if (recovery) {
@@ -280,6 +296,18 @@ const scenarios = {
     faults: [
       ['await window.classer(direction)', 'rows.reverse()', 'Tri absent'],
       ['rows = await', "message.textContent = 'Tri décroissant, 6 résultats.'; rows = await", 'Tri annoncé avant réponse'],
+      ['rows = await', "if (!rows.length) message.textContent = 'Tri décroissant, 4 dossiers.'; rows = await",
+        'Tri annoncé avant réponse', true],
+      ...['beforebegin', 'afterend'].map(position => ['rows = await window.classer(direction);', `
+        if (!rows.length) message.textContent = 'Tri effectué, 4 dossiers.';
+        rows = await window.classer(direction);
+        if (!rows.length) message.insertAdjacentHTML('${position}', '<p role="status">Ordre décroissant</p>');
+      `, 'Tri annoncé avant réponse', true]),
+      ...['4 dossiers.', '0 dossier.', 'Tri effectué.'].map(extra => ['rows = await window.classer(direction);', `
+        if (!rows.length) message.textContent += ' ${extra}';
+        rows = await window.classer(direction);
+        if (!rows.length) message.insertAdjacentHTML('beforebegin', '<p role="status">Ordre décroissant, 0 dossier.</p>');
+      `, 'Tri annoncé avant réponse', true]),
       ['render(i);', 'return;', 'Page suivante incorrecte'],
       ["'Aucun résultat.'", "(message.setAttribute('aria-live', 'off'), 'Aucun résultat.')", 'Liste vide silencieuse', true],
     ],
@@ -345,6 +373,12 @@ async function main() {
         console.log(name, recovery ? 'reprise réussie' : 'parcours direct réussi');
       }
       if (candidate === undefined) {
+        if (name === 'tri') {
+          const detailed = fragment.replace('Aucun résultat.', 'Ordre décroissant, 0 dossier. Liste vide. Page 1 sur 1.');
+          assert.notEqual(detailed, fragment, 'Témoin de liste vide introuvable');
+          await run(browser, server.origin, detailed, check, true);
+          console.log(name, 'reprise réussie avec le statut précédent encore visible');
+        }
         for (const [source, replacement, reason, recovery = false] of faults) {
           const broken = fragment.replace(source, replacement);
           assert.notEqual(broken, fragment, 'Témoin introuvable : ' + source);

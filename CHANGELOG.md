@@ -1,5 +1,9 @@
 # Journal des versions
 
+## Reprise du tri après une liste vide — 30 décembre 2026
+
+Le contrôle au clavier distingue le statut précédent encore visible d’une nouvelle annonce de résultat pendant le tri (#48).
+
 ## Brief facultatif et contrôles au clavier — 30 décembre 2026
 
 - [Sept questions](templates/brief-comportemental.md) pour préciser le comportement des interactions avant génération.
