@@ -16,7 +16,7 @@ manque un prérequis, le script doit sortir `SKIPPED` avec raison explicite et
 code `2`, jamais un `PASS`.
 
 Ce caractère optionnel ne vaut que sur un poste local. L'exécutant
-`scripts/check-browser-scenarios.sh` inventorie les quatre scénarios, tous
+`scripts/check-browser-scenarios.sh` inventorie les huit scénarios, tous
 requis, et rend un verdict par scénario. Avec `--mode optional` (défaut), un
 `SKIPPED` reste un avertissement motivé. Avec `--mode required`, utilisé par
 la CI `.github/workflows/controles-navigateur.yml`, un `SKIPPED` fait échouer

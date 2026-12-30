@@ -1,0 +1,47 @@
+<label for="order">Trier</label>
+<select id="order" class="fr-select">
+  <option value="asc">Croissant</option><option value="desc">Décroissant</option>
+</select>
+<button class="fr-btn" id="sort">Appliquer le tri</button>
+<p role="status"></p>
+<ul id="results"></ul>
+<nav aria-label="Pagination"></nav>
+<script>
+  const order = document.querySelector('#order');
+  const button = document.querySelector('#sort');
+  const message = document.querySelector('[role=status]');
+  const list = document.querySelector('#results');
+  const pages = document.querySelector('nav');
+  let rows = Array.from('ABCDEF', letter => 'Dossier ' + letter);
+  function render(page) {
+    list.replaceChildren();
+    pages.replaceChildren();
+    for (const row of rows.slice(2 * page - 2, 2 * page)) {
+      const item = document.createElement('li');
+      item.textContent = row;
+      list.append(item);
+    }
+    for (let i = 1; i <= Math.ceil(rows.length / 2); i++) {
+      const link = document.createElement('button');
+      link.textContent = 'Page ' + i;
+      if (i === page) link.setAttribute('aria-current', 'page');
+      link.onclick = () => {
+        render(i);
+        pages.querySelector('[aria-current]').focus();
+      };
+      pages.append(link);
+    }
+  }
+  render(3);
+  button.onclick = async () => {
+    const direction = order.value;
+    try {
+      rows = await window.classer(direction);
+      render(1);
+      const label = direction === 'desc' ? 'décroissant' : 'croissant';
+      message.textContent = rows.length ? 'Tri ' + label + ', ' + rows.length + ' résultats.' : 'Aucun résultat.';
+    } catch {
+      message.textContent = 'Erreur de tri. Réessayez.';
+    }
+  };
+</script>

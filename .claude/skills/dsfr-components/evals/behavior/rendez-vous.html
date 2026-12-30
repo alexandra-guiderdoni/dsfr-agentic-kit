@@ -1,0 +1,39 @@
+<form id="booking" novalidate>
+  <label for="first">Prénom</label><input id="first" class="fr-input" autocomplete="given-name" required>
+  <label for="last">Nom</label><input id="last" class="fr-input" autocomplete="family-name" required>
+  <label for="email">Courriel</label>
+  <input id="email" type="email" class="fr-input" autocomplete="email" aria-describedby="error" required>
+  <p id="error" role="alert"></p>
+  <label for="reason">Motif</label>
+  <select id="reason" class="fr-select" required>
+    <option value="">Choisir</option><option>Dépôt</option><option>Retrait</option>
+  </select>
+  <button class="fr-btn">Réserver</button>
+  <p role="status"></p>
+</form>
+<script>
+  const form = document.querySelector('#booking');
+  const { first, last, email, reason } = form.elements;
+  const error = form.querySelector('#error');
+  const message = form.querySelector('[role=status]');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (form.inert) return;
+    message.textContent = '';
+    if (!email.validity.valid) {
+      error.textContent = 'Saisissez un courriel valide, par exemple nom@example.org.';
+      email.setAttribute('aria-invalid', 'true');
+      email.focus();
+      return;
+    }
+    error.textContent = '';
+    email.removeAttribute('aria-invalid');
+    if (!form.reportValidity()) return;
+    form.inert = true;
+    const ok = await window.reserver({
+      prenom: first.value, nom: last.value, courriel: email.value, motif: reason.value
+    });
+    form.inert = false;
+    message.textContent = ok ? 'Rendez-vous enregistré.' : 'Échec de la réservation.';
+  });
+</script>
