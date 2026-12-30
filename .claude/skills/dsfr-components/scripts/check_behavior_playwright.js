@@ -80,10 +80,14 @@ async function visibleText(page) {
   return (await page.locator('main').innerText()).replace(/\s+/g, ' ');
 }
 
-async function liveText(page) {
-  return (await page.locator('main :is([role=status],[role=alert],[aria-live=polite],[aria-live=assertive]):visible')
+async function liveMessages(page) {
+  return page.locator('main :is([role=status],[role=alert],[aria-live=polite],[aria-live=assertive]):visible')
     .evaluateAll(nodes => nodes.filter(el => !el.closest('[aria-hidden=true],[aria-live=off]'))
-      .map(el => el.innerText).join(' '))).replace(/\s+/g, ' ');
+      .map(el => el.innerText));
+}
+
+async function liveText(page) {
+  return (await liveMessages(page)).join(' ').replace(/\s+/g, ' ');
 }
 
 async function linkedError(field) {
@@ -243,7 +247,11 @@ async function upload(page, recovery) {
   const reference = page.locator('main input:not([type=file],[type=hidden])').first();
   const file = page.locator('main input[type=file]');
   const button = page.getByRole('button', { name: /transmettre/i });
-  const success = /\b(?:justificatif (?:« [^»]+ » )?(?:a (?:bien )?été |est )?(?:transmis|accepté(?: avec succès|\. Transmission réussie))|envoi réussi|dépôt confirmé)(?=[\s.!]|$)/i;
+  const transmitted = /\b(?:justificatif (?:« [^»]+ » )?(?:a (?:bien )?été |est )?transmis|envoi réussi|dépôt confirmé)(?=[\s.!]|$)/i;
+  const accepted = /justificatif accepté(?: avec succès|\. Transmission réussie)/i;
+  const success = new RegExp(transmitted.source + '|\\b' + accepted.source + '(?=[\\s.!]|$)', 'i');
+  // Une acceptation isolée dans une phrase négative ou contradictoire ne suffit pas.
+  const fullAcceptance = new RegExp('^' + accepted.source + '[.!]?$', 'i');
   const expected = [];
   const refusal = 'Document illisible';
   async function checkRefusalCleared() {
@@ -279,8 +287,10 @@ async function upload(page, recovery) {
         'Refus sans signal dynamique ni état invalide');
     } else {
       await reply(page, { ok: true });
-      await confirmed(page, success);
+      assert.match(await visibleText(page), success, 'Confirmation visible absente');
       await checkRefusalCleared();
+      const messages = (await liveMessages(page)).map(text => text.replace(/\s+/g, ' ').trim());
+      assert.ok(messages.some(text => transmitted.test(text) || fullAcceptance.test(text)), 'Confirmation dynamique absente');
       await calls(page, expected, 'Nombre de dépôts incorrect');
     }
   }
@@ -340,6 +350,8 @@ const scenarios = {
     faults: [
       ['Justificatif transmis.', 'Justificatif non accepté. Transmission échouée.', 'Confirmation visible absente'],
       ['Justificatif transmis.', 'Justificatif accepté. Transmission échouée.', 'Confirmation visible absente'],
+      ['Justificatif transmis.', 'Aucun justificatif accepté avec succès.', 'Confirmation dynamique absente'],
+      ['Justificatif transmis.', 'Justificatif accepté avec succès. Transmission échouée.', 'Confirmation dynamique absente'],
       ['Envoi en cours.', 'Envoi en cours. Justificatif accepté. Transmission réussie.', 'Confirmation prématurée'],
       ['Justificatif transmis.', 'Justificatif accepté. Transmission réussie. Document illisible.', 'Refus périmé', true],
       ["error.textContent = '';", '', 'Refus périmé', true],
