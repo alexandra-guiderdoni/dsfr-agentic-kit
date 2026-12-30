@@ -1,0 +1,22 @@
+{
+  "baseURL": "https://service.invalid/page.html",
+  "fill": {
+    "identite-given-name": "Ada",
+    "identite-family-name": "Test",
+    "courriel": "ada@example.com",
+    "objet-rdv": "Document administratif",
+    "pieces-ok": true
+  },
+  "required": ["pieces-ok"],
+  "post": {
+    "url": "/rendez-vous/envoyer",
+    "fields": {
+      "given-name": "Ada",
+      "family-name": "Test",
+      "email": "ada@example.com",
+      "objet": "document",
+      "pieces_ok": "on",
+      "precision": ""
+    }
+  }
+}

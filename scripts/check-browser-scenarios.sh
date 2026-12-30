@@ -52,6 +52,7 @@ fi
 # Inventaire : nom|statut|script|argument. Statut : requis ou optionnel.
 SCENARIOS=(
   "deferred-validation|requis|check_deferred_validation_playwright.js|$WORK/form.html"
+  "form-contract|requis|$ROOT/scripts/tests/check-form-contract.js|"
   "deferred-help|requis|check_deferred_help_playwright.js|"
   "interactive-components|requis|check_interactive_components_playwright.js|"
   "header-navigation|requis|check_header_navigation_playwright.js|"
@@ -64,12 +65,13 @@ SCENARIOS=(
 failures=0
 for entry in "${SCENARIOS[@]}"; do
   IFS='|' read -r name status script arg <<<"$entry"
+  [[ "$script" = /* ]] || script="$SCRIPTS/$script"
   log="$WORK/$name.log"
   rc=0
   if [[ -n "$arg" ]]; then
-    node "$SCRIPTS/$script" "$arg" >"$log" 2>&1 || rc=$?
+    node "$script" "$arg" >"$log" 2>&1 || rc=$?
   else
-    node "$SCRIPTS/$script" >"$log" 2>&1 || rc=$?
+    node "$script" >"$log" 2>&1 || rc=$?
   fi
   reason="$(sed -n 's/^ *"reason": *"\(.*\)",\{0,1\}$/\1/p' "$log" | head -1)"
   if [[ "$rc" -eq 0 ]]; then

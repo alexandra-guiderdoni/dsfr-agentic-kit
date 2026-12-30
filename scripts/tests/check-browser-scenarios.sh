@@ -32,18 +32,18 @@ else
   printf '%s\n' "$sortie" >&2
 fi
 attendus="$(grep -c '^FAIL .*SKIPPED' <<<"$sortie" || true)"
-if [[ "$attendus" -eq 8 ]]; then
-  ok "mode requis : les 8 scénarios requis sont signalés comme sautés interdits"
+if [[ "$attendus" -eq 9 ]]; then
+  ok "mode requis : les 9 scénarios requis sont signalés comme sautés interdits"
 else
-  fail "mode requis : 8 scénarios FAIL SKIPPED attendus, $attendus trouvés"
+  fail "mode requis : 9 scénarios FAIL SKIPPED attendus, $attendus trouvés"
 fi
 
 rc=0
 sortie="$(sans_playwright bash "$RUNNER" --mode optional 2>&1)" || rc=$?
-if [[ "$rc" -eq 0 ]] && [[ "$(grep -c '^SKIPPED ' <<<"$sortie" || true)" -eq 8 ]]; then
-  ok "mode optionnel sans Playwright : code 0, 8 SKIPPED motivés"
+if [[ "$rc" -eq 0 ]] && [[ "$(grep -c '^SKIPPED ' <<<"$sortie" || true)" -eq 9 ]]; then
+  ok "mode optionnel sans Playwright : code 0, 9 SKIPPED motivés"
 else
-  fail "mode optionnel sans Playwright : attendu code 0 et 8 SKIPPED, obtenu code $rc"
+  fail "mode optionnel sans Playwright : attendu code 0 et 9 SKIPPED, obtenu code $rc"
   printf '%s\n' "$sortie" >&2
 fi
 
